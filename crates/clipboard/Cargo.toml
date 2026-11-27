@@ -1,0 +1,13 @@
+[package]
+name = "clipboard"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+arboard.workspace = true
+crossbeam-channel.workspace = true
+plugin.workspace = true
+tracing.workspace = true

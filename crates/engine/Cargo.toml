@@ -1,0 +1,32 @@
+[package]
+name = "engine"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+aes.workspace = true
+chrono.workspace = true
+config.workspace = true
+crc32fast.workspace = true
+crossbeam-channel.workspace = true
+ctr.workspace = true
+db.workspace = true
+extractor.workspace = true
+futures-util.workspace = true
+hex.workspace = true
+md-5.workspace = true
+model.workspace = true
+path.workspace = true
+plugin.workspace = true
+reqwest.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "sync", "time", "fs", "io-util", "macros", "net"] }
+tokio-util.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+yoink-plugin-sdk.workspace = true

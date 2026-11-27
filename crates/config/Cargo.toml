@@ -1,0 +1,17 @@
+[package]
+name = "config"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+font.workspace = true
+model.workspace = true
+path.workspace = true
+serde.workspace = true
+theme.workspace = true
+toml.workspace = true
+tracing.workspace = true
+yoink-plugin-sdk.workspace = true

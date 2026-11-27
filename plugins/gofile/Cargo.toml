@@ -1,0 +1,18 @@
+[package]
+name = "yoink-plugin-gofile"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+hex.workspace = true
+model.workspace = true
+regex.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+yoink-plugin-sdk.workspace = true

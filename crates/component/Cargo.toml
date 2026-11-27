@@ -1,0 +1,13 @@
+[package]
+name = "component"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+font.workspace = true
+iced = { workspace = true, features = ["advanced", "svg", "image", "thread-pool"] }
+model.workspace = true
+theme.workspace = true

@@ -1,0 +1,14 @@
+[package]
+name = "yoink-plugin-direct"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+model.workspace = true
+reqwest.workspace = true
+url.workspace = true
+yoink-plugin-sdk.workspace = true

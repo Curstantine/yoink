@@ -1,0 +1,1398 @@
+use std::collections::VecDeque;
+use std::path::PathBuf;
+use std::time::Duration;
+
+use clipboard::ClipboardWatcher;
+use component::{border_vert, styles};
+use config::{AppConfig, AppState, SettingsTab, ViewTab};
+use crossbeam_channel::Receiver;
+use engine::{DownloadEngine, EngineCommand, EngineEvent};
+use iced::widget::{column, container, stack, Space, Widget};
+use iced::{Element, Subscription, Task, Theme};
+use model::{
+    AfterAllAction, ChecksumAlgorithm, DownloadItem, DownloadPackage, GrabbedLink,
+    GrabbedPackage, HistoryEntry, LinkStatus, LogEntry, LogLevel,
+};
+use plugin::{extract_urls_from_text, host_from_url, merge_plugin_setting, PluginManager, PluginSnapshot};
+use theme::ThemeManager;
+use tracing::info;
+use uuid::Uuid;
+
+use crate::message::Message;
+use crate::tray::TrayController;
+use crate::views::{
+    downloads, linkgrabber, plugins as plugins_view, settings, status_bar,
+    titlebar::{resize_handles_overlay, TitlebarView, TITLEBAR_HEIGHT},
+};
+
+pub struct App {
+    config: AppConfig,
+    state: AppState,
+    theme_manager: ThemeManager,
+    engine: DownloadEngine,
+    clipboard_watcher: ClipboardWatcher,
+    clipboard_rx: Receiver<Vec<String>>,
+
+    packages: Vec<DownloadPackage>,
+    grabbed_packages: Vec<GrabbedPackage>,
+    plugin_snapshots: Vec<PluginSnapshot>,
+    logs: Vec<LogEntry>,
+    history: Vec<HistoryEntry>,
+    speed_history: VecDeque<u64>,
+
+    // UI State
+    main_window_id: Option<iced::window::Id>,
+    window_size: iced::Size,
+    is_maximized: bool,
+    is_window_focused: bool,
+    hovered_tab: Option<ViewTab>,
+    last_titlebar_press: Option<std::time::Instant>,
+    tray: Option<TrayController>,
+    font_families: Vec<String>,
+
+    // Downloads view state
+    downloads_search: String,
+    selected_download_id: Option<Uuid>,
+    inspector_checksum_algo: ChecksumAlgorithm,
+    inspector_checksum_input: String,
+
+    // LinkGrabber view state
+    grabber_quick_url: String,
+    active_link_checks: usize,
+
+    // Plugins view state
+    plugin_test_url: String,
+    plugin_test_result: Option<String>,
+
+    // Logs view state
+    log_filter: Option<LogLevel>,
+
+    // Settings view state
+    new_password_input: String,
+}
+
+impl App {
+    pub fn new_with(config: AppConfig, state: AppState) -> (Self, Task<Message>) {
+        info!("Initializing Yoink Download Manager");
+
+        let mut theme_manager = ThemeManager::new();
+        theme_manager.set_theme(&config.theme_name);
+
+        let engine = DownloadEngine::start(config.clone(), path::database_file());
+        let plugin_snapshots = engine.plugins().snapshots();
+
+        let (cb_tx, cb_rx) = crossbeam_channel::unbounded();
+        let clipboard_watcher = ClipboardWatcher::start(config.clipboard_monitor_enabled, cb_tx);
+
+        let tray = if config.minimize_to_tray {
+            TrayController::new()
+        } else {
+            None
+        };
+
+        let (win_id, open_task) = iced::window::open(crate::build_window_settings(
+            &config,
+            state.window_width,
+            state.window_height,
+        ));
+
+        let app = Self {
+            window_size: iced::Size::new(state.window_width, state.window_height),
+            config,
+            state,
+            theme_manager,
+            engine,
+            clipboard_watcher,
+            clipboard_rx: cb_rx,
+            packages: Vec::new(),
+            grabbed_packages: Vec::new(),
+            plugin_snapshots,
+            logs: vec![LogEntry {
+                timestamp: chrono::Utc::now().timestamp(),
+                level: LogLevel::Info,
+                source: "core".to_string(),
+                message: "Yoink started".to_string(),
+            }],
+            history: Vec::new(),
+            speed_history: VecDeque::from(vec![0; 24]),
+            main_window_id: Some(win_id),
+            is_maximized: false,
+            is_window_focused: true,
+            hovered_tab: None,
+            last_titlebar_press: None,
+            tray,
+            font_families: Vec::new(),
+            downloads_search: String::new(),
+            selected_download_id: None,
+            inspector_checksum_algo: ChecksumAlgorithm::Sha256,
+            inspector_checksum_input: String::new(),
+            grabber_quick_url: String::new(),
+            active_link_checks: 0,
+            plugin_test_url: String::new(),
+            plugin_test_result: None,
+            log_filter: None,
+            new_password_input: String::new(),
+        };
+
+        let history_task = load_history_task();
+        let fonts_task = Task::perform(
+            async { tokio::task::spawn_blocking(font::list_font_families).await.unwrap_or_default() },
+            Message::FontsLoaded,
+        );
+
+        (
+            app,
+            Task::batch([
+                open_task.map(Message::WindowOpened),
+                history_task,
+                fonts_task,
+            ]),
+        )
+    }
+
+    pub fn title(&self, _window: iced::window::Id) -> String {
+        #[cfg(debug_assertions)]
+        return "Yoink [DEBUG]".to_string();
+        #[cfg(not(debug_assertions))]
+        return "Yoink".to_string();
+    }
+
+    pub fn theme(&self, _window: iced::window::Id) -> Theme {
+        self.theme_manager.theme()
+    }
+
+    pub fn subscription(&self) -> Subscription<Message> {
+        let any_active = self
+            .packages
+            .iter()
+            .flat_map(|p| p.items.iter())
+            .any(|i| i.status.is_active());
+        let interval = if any_active {
+            Duration::from_millis(120)
+        } else {
+            Duration::from_millis(350)
+        };
+        let subs = vec![
+            iced::time::every(interval).map(|_| Message::EngineTick),
+            iced::event::listen_with(handle_window_event),
+        ];
+        Subscription::batch(subs)
+    }
+
+    pub fn update(&mut self, message: Message) -> Task<Message> {
+        match message {
+            Message::EngineTick => {
+                for ev in self.engine.drain_events() {
+                    match ev {
+                        EngineEvent::Snapshot(pkgs) => {
+                            self.packages = pkgs;
+                        }
+                        EngineEvent::ItemUpdated(updated) => {
+                            if let Some(slot) = self
+                                .packages
+                                .iter_mut()
+                                .flat_map(|p| p.items.iter_mut())
+                                .find(|i| i.id == updated.id)
+                            {
+                                *slot = updated;
+                            }
+                        }
+                        EngineEvent::ItemProgress {
+                            id,
+                            downloaded_bytes,
+                            total_bytes,
+                            speed_bps,
+                            chunks,
+                        } => {
+                            if let Some(item) = self
+                                .packages
+                                .iter_mut()
+                                .flat_map(|p| p.items.iter_mut())
+                                .find(|i| i.id == id)
+                            {
+                                item.downloaded_bytes = downloaded_bytes;
+                                if total_bytes.is_some() {
+                                    item.total_bytes = total_bytes;
+                                }
+                                item.speed_bps = speed_bps;
+                                item.chunks = chunks;
+                            }
+                        }
+                        EngineEvent::ExtractProgress {
+                            id,
+                            progress,
+                            current_file,
+                        } => {
+                            if let Some(item) = self
+                                .packages
+                                .iter_mut()
+                                .flat_map(|p| p.items.iter_mut())
+                                .find(|i| i.id == id)
+                            {
+                                item.extract_status = model::ExtractStatus::Extracting {
+                                    progress,
+                                    current_file,
+                                };
+                            }
+                        }
+                        EngineEvent::Log {
+                            level,
+                            source,
+                            message,
+                        } => {
+                            self.push_log(level, source, message);
+                        }
+                        EngineEvent::AllDownloadsFinished => {
+                            self.push_log(
+                                LogLevel::Info,
+                                "scheduler".into(),
+                                "All queued downloads finished".into(),
+                            );
+                            let reload = load_history_task();
+                            match self.config.after_all_action {
+                                AfterAllAction::DoNothing => return reload,
+                                AfterAllAction::QuitApp => {
+                                    self.engine.send(EngineCommand::Shutdown);
+                                    return iced::exit();
+                                }
+                                AfterAllAction::ShutdownOs => {
+                                    trigger_os_power_action(false);
+                                    return reload;
+                                }
+                                AfterAllAction::SleepOs => {
+                                    trigger_os_power_action(true);
+                                    return reload;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Sample total speed for sparkline
+                let total_speed: u64 = self
+                    .packages
+                    .iter()
+                    .flat_map(|p| p.items.iter())
+                    .filter(|i| matches!(i.status, model::DownloadStatus::Downloading))
+                    .map(|i| i.speed_bps)
+                    .sum();
+                if self.speed_history.len() >= 24 {
+                    self.speed_history.pop_front();
+                }
+                self.speed_history.push_back(total_speed);
+
+                // Poll clipboard watcher
+                let mut tasks = Vec::new();
+                while let Ok(urls) = self.clipboard_rx.try_recv() {
+                    if self.config.auto_start_downloads {
+                        tasks.push(self.analyze_and_stage_task(
+                            urls,
+                            String::new(),
+                            self.config.default_download_dir.clone(),
+                            self.config.extract.enabled,
+                            None,
+                            true,
+                        ));
+                    } else {
+                        tasks.push(self.analyze_and_stage_task(
+                            urls,
+                            String::new(),
+                            self.config.default_download_dir.clone(),
+                            self.config.extract.enabled,
+                            None,
+                            false,
+                        ));
+                    }
+                }
+
+                // Poll system tray actions
+                for action in TrayController::poll_actions() {
+                    tasks.push(self.update(Message::TrayAction(action)));
+                }
+
+                Task::batch(tasks)
+            }
+
+            // Navigation & Window
+            Message::SelectTab(tab) => {
+                self.state.active_tab = tab;
+                self.state.save();
+                if tab == ViewTab::Settings && self.state.settings_tab == SettingsTab::Logs {
+                    return load_history_task();
+                }
+                Task::none()
+            }
+            Message::TabHovered(tab) => {
+                self.hovered_tab = tab;
+                Task::none()
+            }
+            Message::SelectSettingsTab(tab) => {
+                self.state.settings_tab = tab;
+                self.state.save();
+                if tab == SettingsTab::Logs {
+                    return load_history_task();
+                }
+                Task::none()
+            }
+            Message::WindowOpened(id) => {
+                self.main_window_id = Some(id);
+                self.is_window_focused = true;
+                let mut tasks = Vec::new();
+                #[cfg(target_os = "windows")]
+                tasks.push(crate::window_decorations::sync_titlebar_theme(
+                    Some(id),
+                    &self.theme_manager.current_config,
+                ));
+                #[cfg(target_os = "windows")]
+                tasks.push(crate::window_decorations::snap_layouts::install_hook(
+                    id,
+                    self.config.custom_titlebar,
+                    TITLEBAR_HEIGHT,
+                ));
+                tasks.push(iced::window::is_maximized(id).map(Message::WindowMaximizedChanged));
+                Task::batch(tasks)
+            }
+            Message::WindowClosed(id) => {
+                if self.main_window_id == Some(id) {
+                    self.main_window_id = None;
+                }
+                if !self.config.minimize_to_tray {
+                    self.engine.send(EngineCommand::Shutdown);
+                    return iced::exit();
+                }
+                Task::none()
+            }
+            Message::WindowResized(size) => {
+                self.window_size = size;
+                self.state.window_width = size.width;
+                self.state.window_height = size.height;
+                self.state.save();
+                iced::window::oldest()
+                    .and_then(iced::window::is_maximized)
+                    .map(Message::WindowMaximizedChanged)
+            }
+            Message::WindowMaximizedChanged(max) => {
+                self.is_maximized = max;
+                Task::none()
+            }
+            Message::WindowFocusedChanged(focused) => {
+                self.is_window_focused = focused;
+                Task::none()
+            }
+            Message::WindowMinimize => {
+                iced::window::oldest().and_then(|id| iced::window::minimize(id, true))
+            }
+            Message::WindowToggleMaximize => iced::window::oldest().and_then(|id| {
+                Task::batch([
+                    iced::window::toggle_maximize(id),
+                    iced::window::is_maximized(id).map(Message::WindowMaximizedChanged),
+                ])
+            }),
+            Message::WindowClose => {
+                if self.config.minimize_to_tray {
+                    if self.tray.is_none() {
+                        self.tray = TrayController::new();
+                    }
+                    if let Some(id) = self.main_window_id.take() {
+                        return iced::window::close(id);
+                    }
+                    Task::none()
+                } else {
+                    self.engine.send(EngineCommand::Shutdown);
+                    iced::exit()
+                }
+            }
+            Message::TitlebarPressed => {
+                let now = std::time::Instant::now();
+                let is_double = self
+                    .last_titlebar_press
+                    .is_some_and(|prev| now.duration_since(prev).as_millis() < 350);
+                if is_double {
+                    self.last_titlebar_press = None;
+                    iced::window::oldest().and_then(iced::window::toggle_maximize)
+                } else {
+                    self.last_titlebar_press = Some(now);
+                    iced::window::oldest().and_then(iced::window::drag)
+                }
+            }
+            Message::WindowShowSystemMenu => {
+                iced::window::oldest().and_then(iced::window::show_system_menu)
+            }
+            Message::WindowDragResize(dir) => {
+                if self.is_maximized {
+                    Task::none()
+                } else {
+                    iced::window::oldest().and_then(move |id| iced::window::drag_resize(id, dir))
+                }
+            }
+            Message::TrayAction(action) => match action {
+                crate::tray::TrayAction::ShowWindow => {
+                    if let Some(id) = self.main_window_id {
+                        Task::batch([
+                            iced::window::minimize(id, false),
+                            iced::window::gain_focus(id),
+                        ])
+                    } else {
+                        let (id, t) = iced::window::open(crate::build_window_settings(
+                            &self.config,
+                            self.state.window_width,
+                            self.state.window_height,
+                        ));
+                        self.main_window_id = Some(id);
+                        t.map(Message::WindowOpened)
+                    }
+                }
+                crate::tray::TrayAction::StartAll => {
+                    self.engine.send(EngineCommand::StartAll);
+                    Task::none()
+                }
+                crate::tray::TrayAction::PauseAll => {
+                    self.engine.send(EngineCommand::PauseAll);
+                    Task::none()
+                }
+                crate::tray::TrayAction::Quit => {
+                    self.engine.send(EngineCommand::Shutdown);
+                    iced::exit()
+                }
+            },
+
+            // LinkGrabber
+            Message::GrabberQuickUrlChanged(s) => {
+                self.grabber_quick_url = s;
+                Task::none()
+            }
+            Message::GrabberQuickAdd => {
+                let urls = extract_urls_from_text(&self.grabber_quick_url);
+                if urls.is_empty() {
+                    return Task::none();
+                }
+                self.grabber_quick_url.clear();
+                self.analyze_and_stage_task(
+                    urls,
+                    String::new(),
+                    self.config.default_download_dir.clone(),
+                    self.config.extract.enabled,
+                    None,
+                    false,
+                )
+            }
+            Message::GrabberLinksAnalyzed {
+                package_name,
+                save_dir,
+                auto_extract,
+                password,
+                links,
+            } => {
+                self.active_link_checks = self.active_link_checks.saturating_sub(1);
+                if links.is_empty() {
+                    return Task::none();
+                }
+                let mut pkg = GrabbedPackage::new(package_name, save_dir, auto_extract);
+                pkg.archive_password = password;
+                pkg.links = links;
+                self.grabbed_packages.push(pkg);
+                Task::none()
+            }
+            Message::GrabberTogglePackageExpanded(pid) => {
+                if let Some(p) = self.grabbed_packages.iter_mut().find(|p| p.id == pid) {
+                    p.expanded = !p.expanded;
+                }
+                Task::none()
+            }
+            Message::GrabberToggleLinkSelected(pid, lid) => {
+                if let Some(p) = self.grabbed_packages.iter_mut().find(|p| p.id == pid) {
+                    if let Some(l) = p.links.iter_mut().find(|l| l.id == lid) {
+                        l.selected = !l.selected;
+                    }
+                }
+                Task::none()
+            }
+            Message::GrabberPackageNameChanged(pid, name) => {
+                if let Some(p) = self.grabbed_packages.iter_mut().find(|p| p.id == pid) {
+                    p.name = name;
+                }
+                Task::none()
+            }
+            Message::GrabberPackagePasswordChanged(pid, pw) => {
+                if let Some(p) = self.grabbed_packages.iter_mut().find(|p| p.id == pid) {
+                    p.archive_password = (!pw.trim().is_empty()).then_some(pw);
+                }
+                Task::none()
+            }
+            Message::GrabberPackageAutoExtractToggled(pid, v) => {
+                if let Some(p) = self.grabbed_packages.iter_mut().find(|p| p.id == pid) {
+                    p.auto_extract = v;
+                }
+                Task::none()
+            }
+            Message::GrabberPickPackageDir(pid) => Task::perform(
+                async move {
+                    let dir = rfd::AsyncFileDialog::new()
+                        .pick_folder()
+                        .await
+                        .map(|h| h.path().to_path_buf());
+                    (pid, dir)
+                },
+                |(id, d)| Message::GrabberPackageDirPicked(id, d),
+            ),
+            Message::GrabberPackageDirPicked(pid, dir) => {
+                if let Some(d) = dir {
+                    if let Some(p) = self.grabbed_packages.iter_mut().find(|p| p.id == pid) {
+                        p.save_dir = d;
+                    }
+                }
+                Task::none()
+            }
+            Message::GrabberStartAll => {
+                let all = std::mem::take(&mut self.grabbed_packages);
+                for gp in all {
+                    self.enqueue_grabbed_package(gp, false);
+                }
+                self.state.active_tab = ViewTab::Downloads;
+                Task::none()
+            }
+            Message::GrabberStartSelected => {
+                let mut remaining = Vec::new();
+                for gp in std::mem::take(&mut self.grabbed_packages) {
+                    let (selected, unselected): (Vec<_>, Vec<_>) =
+                        gp.links.iter().cloned().partition(|l| l.selected);
+                    if !selected.is_empty() {
+                        let mut to_start = gp.clone();
+                        to_start.links = selected;
+                        self.enqueue_grabbed_package(to_start, false);
+                    }
+                    if !unselected.is_empty() {
+                        let mut keep = gp;
+                        keep.links = unselected;
+                        remaining.push(keep);
+                    }
+                }
+                self.grabbed_packages = remaining;
+                self.state.active_tab = ViewTab::Downloads;
+                Task::none()
+            }
+            Message::GrabberRemoveOffline => {
+                for gp in &mut self.grabbed_packages {
+                    gp.links
+                        .retain(|l| !matches!(l.status, LinkStatus::Offline | LinkStatus::Error(_)));
+                }
+                self.grabbed_packages.retain(|p| !p.links.is_empty());
+                Task::none()
+            }
+            Message::GrabberRemoveLink(pid, lid) => {
+                if let Some(p) = self.grabbed_packages.iter_mut().find(|p| p.id == pid) {
+                    p.links.retain(|l| l.id != lid);
+                }
+                self.grabbed_packages.retain(|p| !p.links.is_empty());
+                Task::none()
+            }
+            Message::GrabberRemovePackage(pid) => {
+                self.grabbed_packages.retain(|p| p.id != pid);
+                Task::none()
+            }
+            Message::GrabberClearAll => {
+                self.grabbed_packages.clear();
+                Task::none()
+            }
+            Message::GrabberImportFile => Task::perform(
+                async {
+                    rfd::AsyncFileDialog::new()
+                        .add_filter("Text files", &["txt", "links"])
+                        .pick_file()
+                        .await
+                        .map(|h| h.path().to_path_buf())
+                },
+                Message::GrabberImportFilePicked,
+            ),
+            Message::GrabberImportFilePicked(path_opt) => {
+                if let Some(p) = path_opt {
+                    if let Ok(text) = std::fs::read_to_string(&p) {
+                        let urls = extract_urls_from_text(&text);
+                        if !urls.is_empty() {
+                            return self.analyze_and_stage_task(
+                                urls,
+                                p.file_stem()
+                                    .map(|s| s.to_string_lossy().into_owned())
+                                    .unwrap_or_default(),
+                                self.config.default_download_dir.clone(),
+                                self.config.extract.enabled,
+                                None,
+                                false,
+                            );
+                        }
+                    }
+                }
+                Task::none()
+            }
+            Message::GrabberExportFile => Task::perform(
+                async {
+                    rfd::AsyncFileDialog::new()
+                        .set_file_name("yoink_links.txt")
+                        .save_file()
+                        .await
+                        .map(|h| h.path().to_path_buf())
+                },
+                Message::GrabberExportFilePicked,
+            ),
+            Message::GrabberExportFilePicked(path_opt) => {
+                if let Some(p) = path_opt {
+                    let lines: Vec<String> = self
+                        .grabbed_packages
+                        .iter()
+                        .flat_map(|pkg| pkg.links.iter().map(|l| l.url.clone()))
+                        .collect();
+                    let _ = std::fs::write(p, lines.join("\n"));
+                }
+                Task::none()
+            }
+
+            // Downloads
+            Message::DownloadsSearchChanged(s) => {
+                self.downloads_search = s;
+                Task::none()
+            }
+            Message::DownloadsFilterChanged(f) => {
+                self.state.download_filter = f;
+                self.state.save();
+                Task::none()
+            }
+            Message::ToggleInspector => {
+                self.state.inspector_open = !self.state.inspector_open;
+                self.state.save();
+                Task::none()
+            }
+            Message::SelectDownloadItem(id) => {
+                self.selected_download_id = Some(id);
+                Task::none()
+            }
+            Message::StartAll => {
+                self.engine.send(EngineCommand::StartAll);
+                Task::none()
+            }
+            Message::PauseAll => {
+                self.engine.send(EngineCommand::PauseAll);
+                Task::none()
+            }
+            Message::StopAll => {
+                self.engine.send(EngineCommand::StopAll);
+                Task::none()
+            }
+            Message::ClearCompleted => {
+                self.engine.send(EngineCommand::ClearCompleted);
+                Task::none()
+            }
+            Message::StartItem(id) => {
+                self.engine.send(EngineCommand::StartItem(id));
+                Task::none()
+            }
+            Message::ForceStartItem(id) => {
+                self.engine.send(EngineCommand::ForceStartItem(id));
+                Task::none()
+            }
+            Message::PauseItem(id) => {
+                self.engine.send(EngineCommand::PauseItem(id));
+                Task::none()
+            }
+            Message::ResetItem(id) => {
+                self.engine.send(EngineCommand::ResetItem(id));
+                Task::none()
+            }
+            Message::SetItemPriority(id, p) => {
+                self.engine
+                    .send(EngineCommand::SetItemPriority { id, priority: p });
+                Task::none()
+            }
+            Message::RemoveItem(id, delete_files) => {
+                if self.selected_download_id == Some(id) {
+                    self.selected_download_id = None;
+                }
+                self.engine
+                    .send(EngineCommand::RemoveItem { id, delete_files });
+                Task::none()
+            }
+            Message::StartPackage(id) => {
+                self.engine.send(EngineCommand::StartPackage(id));
+                Task::none()
+            }
+            Message::PausePackage(id) => {
+                self.engine.send(EngineCommand::PausePackage(id));
+                Task::none()
+            }
+            Message::TogglePackageExpanded(id) => {
+                self.engine.send(EngineCommand::TogglePackageExpanded(id));
+                Task::none()
+            }
+            Message::RemovePackage(id, delete_files) => {
+                self.engine
+                    .send(EngineCommand::RemovePackage { id, delete_files });
+                Task::none()
+            }
+            Message::ExtractItem(id) => {
+                self.engine.send(EngineCommand::ExtractItem(id));
+                Task::none()
+            }
+            Message::OpenItemFile(p) => {
+                let _ = path::open_file(&p);
+                Task::none()
+            }
+            Message::RevealItemInFolder(p) => {
+                let _ = path::reveal_in_file_manager(&p);
+                Task::none()
+            }
+            Message::InspectorChecksumAlgoChanged(algo) => {
+                self.inspector_checksum_algo = algo;
+                Task::none()
+            }
+            Message::InspectorChecksumInputChanged(s) => {
+                self.inspector_checksum_input = s;
+                Task::none()
+            }
+            Message::InspectorVerifyChecksum => {
+                if let Some(id) = self.selected_download_id {
+                    self.engine.send(EngineCommand::VerifyChecksum {
+                        id,
+                        algorithm: self.inspector_checksum_algo,
+                        expected_hex: self.inspector_checksum_input.clone(),
+                    });
+                }
+                Task::none()
+            }
+
+            // Plugins
+            Message::TogglePlugin(id, enabled) => {
+                self.config.plugins.entry(id).or_default().enabled = enabled;
+                self.config.save();
+                self.engine
+                    .send(EngineCommand::UpdateConfig(Box::new(self.config.clone())));
+                self.engine.plugins().update_configs(&self.config.plugins);
+                self.plugin_snapshots = self.engine.plugins().snapshots();
+                Task::none()
+            }
+            Message::PluginSettingChanged {
+                plugin_id,
+                key,
+                value,
+            } => {
+                merge_plugin_setting(&mut self.config.plugins, &plugin_id, &key, value);
+                self.config.save();
+                self.engine
+                    .send(EngineCommand::UpdateConfig(Box::new(self.config.clone())));
+                Task::none()
+            }
+            Message::PluginTestUrlChanged(s) => {
+                self.plugin_test_url = s;
+                Task::none()
+            }
+            Message::PluginTestProbe => {
+                let url = self.plugin_test_url.trim().to_string();
+                if url.is_empty() {
+                    return Task::none();
+                }
+                let plugins = self.engine.plugins().clone();
+                Task::perform(
+                    async move {
+                        match plugins.check_link(&url).await {
+                            Ok((meta, res)) => format!(
+                                "Matched [{}]: {:?} — {} ({})",
+                                meta.name,
+                                res.status,
+                                res.filename.unwrap_or_else(|| "unknown".into()),
+                                res.size
+                                    .map(model::format_bytes)
+                                    .unwrap_or_else(|| "size unknown".into())
+                            ),
+                            Err(e) => format!("Error: {e}"),
+                        }
+                    },
+                    Message::PluginTestProbeFinished,
+                )
+            }
+            Message::PluginTestProbeFinished(res) => {
+                self.plugin_test_result = Some(res);
+                Task::none()
+            }
+
+            // Logs & History
+            Message::LogFilterChanged(lvl) => {
+                self.log_filter = lvl;
+                Task::none()
+            }
+            Message::ClearLogs => {
+                self.logs.clear();
+                Task::none()
+            }
+            Message::ClearHistory => Task::perform(
+                async {
+                    if let Ok(db) = db::DownloadDatabase::new(path::database_file()).await {
+                        let _ = db.clear_history().await;
+                    }
+                    Vec::new()
+                },
+                Message::HistoryLoaded,
+            ),
+            Message::HistoryLoaded(h) => {
+                self.history = h;
+                Task::none()
+            }
+
+            // Settings
+            Message::PickDefaultDownloadDir => Task::perform(
+                async {
+                    rfd::AsyncFileDialog::new()
+                        .pick_folder()
+                        .await
+                        .map(|h| h.path().to_path_buf())
+                },
+                Message::DefaultDownloadDirPicked,
+            ),
+            Message::DefaultDownloadDirPicked(dir) => {
+                if let Some(d) = dir {
+                    self.config.default_download_dir = d;
+                    self.save_and_sync_config();
+                }
+                Task::none()
+            }
+            Message::SetDefaultDownloadDirText(path_str) => {
+                self.config.default_download_dir = PathBuf::from(path_str);
+                self.save_and_sync_config();
+                Task::none()
+            }
+            Message::ToggleCreatePackageSubfolder(v) => {
+                self.config.create_package_subfolder = v;
+                self.save_and_sync_config();
+                Task::none()
+            }
+            Message::SetMaxConcurrentDownloads(v) => {
+                self.config.max_concurrent_downloads = v;
+                self.save_and_sync_config();
+                Task::none()
+            }
+            Message::SetMaxChunksPerDownload(v) => {
+                self.config.max_chunks_per_download = v;
+                self.save_and_sync_config();
+                Task::none()
+            }
+            Message::SetMaxDownloadsPerHost(v) => {
+                self.config.max_downloads_per_host = v;
+                self.save_and_sync_config();
+                Task::none()
+            }
+            Message::ToggleSpeedLimit(v) => {
+                self.config.speed_limit_enabled = v;
+                self.save_and_sync_config();
+                self.engine.send(EngineCommand::SetSpeedLimit(
+                    self.config.effective_speed_limit_bps(),
+                ));
+                Task::none()
+            }
+            Message::SetSpeedLimitKbps(s) => {
+                if let Ok(val) = s.trim().parse::<u64>() {
+                    self.config.speed_limit_kbps = val;
+                    self.save_and_sync_config();
+                    self.engine.send(EngineCommand::SetSpeedLimit(
+                        self.config.effective_speed_limit_bps(),
+                    ));
+                }
+                Task::none()
+            }
+            Message::SetMaxRetries(v) => {
+                self.config.max_retries = v;
+                self.save_and_sync_config();
+                Task::none()
+            }
+            Message::SetConflictPolicy(p) => {
+                self.config.conflict_policy = p;
+                self.save_and_sync_config();
+                Task::none()
+            }
+            Message::ToggleClipboardMonitor(v) => {
+                self.config.clipboard_monitor_enabled = v;
+                self.clipboard_watcher.set_enabled(v);
+                self.save_and_sync_config();
+                Task::none()
+            }
+            Message::ToggleAutoStartDownloads(v) => {
+                self.config.auto_start_downloads = v;
+                self.save_and_sync_config();
+                Task::none()
+            }
+            Message::SetAfterAllAction(a) => {
+                self.config.after_all_action = a;
+                self.save_and_sync_config();
+                Task::none()
+            }
+            Message::SetPostDownloadCommand(s) => {
+                self.config.post_download_command = (!s.trim().is_empty()).then_some(s);
+                self.save_and_sync_config();
+                Task::none()
+            }
+            Message::SetProxyMode(m) => {
+                self.config.proxy.mode = m;
+                self.save_and_sync_config();
+                Task::none()
+            }
+            Message::SetProxyHost(h) => {
+                self.config.proxy.host = h;
+                self.save_and_sync_config();
+                Task::none()
+            }
+            Message::SetProxyPort(s) => {
+                if let Ok(p) = s.trim().parse::<u16>() {
+                    self.config.proxy.port = p;
+                    self.save_and_sync_config();
+                }
+                Task::none()
+            }
+            Message::SetProxyUsername(u) => {
+                self.config.proxy.username = (!u.trim().is_empty()).then_some(u);
+                self.save_and_sync_config();
+                Task::none()
+            }
+            Message::SetProxyPassword(p) => {
+                self.config.proxy.password = (!p.trim().is_empty()).then_some(p);
+                self.save_and_sync_config();
+                Task::none()
+            }
+            Message::ToggleExtractEnabled(v) => {
+                self.config.extract.enabled = v;
+                self.save_and_sync_config();
+                Task::none()
+            }
+            Message::ToggleExtractSubfolder(v) => {
+                self.config.extract.create_subfolder = v;
+                self.save_and_sync_config();
+                Task::none()
+            }
+            Message::ToggleExtractDeleteArchives(v) => {
+                self.config.extract.delete_archives_after_extract = v;
+                self.save_and_sync_config();
+                Task::none()
+            }
+            Message::SetExtractOverwriteMode(m) => {
+                self.config.extract.overwrite_mode = m;
+                self.save_and_sync_config();
+                Task::none()
+            }
+            Message::NewPasswordInputChanged(s) => {
+                self.new_password_input = s;
+                Task::none()
+            }
+            Message::AddExtractPassword => {
+                let pw = self.new_password_input.trim().to_string();
+                if !pw.is_empty() && !self.config.extract.password_list.contains(&pw) {
+                    self.config.extract.password_list.push(pw);
+                    self.new_password_input.clear();
+                    self.save_and_sync_config();
+                }
+                Task::none()
+            }
+            Message::RemoveExtractPassword(idx) => {
+                if idx < self.config.extract.password_list.len() {
+                    self.config.extract.password_list.remove(idx);
+                    self.save_and_sync_config();
+                }
+                Task::none()
+            }
+            Message::SelectTheme(name) => {
+                if self.theme_manager.set_theme(&name) {
+                    self.config.theme_name = name;
+                    self.config.save();
+                    #[cfg(target_os = "windows")]
+                    return crate::window_decorations::sync_titlebar_theme(
+                        self.main_window_id,
+                        &self.theme_manager.current_config,
+                    );
+                }
+                Task::none()
+            }
+            Message::ReloadThemes => {
+                self.theme_manager.load_all_themes();
+                Task::none()
+            }
+            Message::OpenConfigFolder => {
+                let _ = path::open_directory(path::config_dir());
+                Task::none()
+            }
+            Message::SelectFont(choice) => {
+                let fam = if choice == "System Default" {
+                    None
+                } else {
+                    Some(choice)
+                };
+                self.config.fonts.set_ui(fam);
+                self.config.save();
+                Task::none()
+            }
+            Message::FontsLoaded(f) => {
+                self.font_families = f;
+                Task::none()
+            }
+            Message::SetUiFontSize(sz) => {
+                self.config.fonts.set_ui_size(sz);
+                self.config.save();
+                Task::none()
+            }
+            Message::ToggleCustomTitlebar(enabled) => {
+                self.config.custom_titlebar = enabled;
+                self.config.save();
+                #[cfg(target_os = "windows")]
+                crate::window_decorations::snap_layouts::sync_state(enabled, TITLEBAR_HEIGHT);
+                iced::window::oldest().and_then(iced::window::toggle_decorations)
+            }
+            Message::ToggleMinimizeToTray(enabled) => {
+                self.config.minimize_to_tray = enabled;
+                self.tray = if enabled { TrayController::new() } else { None };
+                self.config.save();
+                Task::none()
+            }
+        }
+    }
+
+    pub fn view(&self, window: iced::window::Id) -> Element<'_, Message> {
+        if self.main_window_id != Some(window) {
+            return container(Space::new()).boxed();
+        }
+
+        let theme_cfg = &self.theme_manager.current_config;
+        let ui_font = self.config.fonts.ui_font();
+
+        let grabber_count: usize = self.grabbed_packages.iter().map(|p| p.links.len()).sum();
+        let active_downloads: usize = self
+            .packages
+            .iter()
+            .flat_map(|p| p.items.iter())
+            .filter(|i| i.status.is_active())
+            .count();
+
+        let top_bar = TitlebarView::view(
+            theme_cfg,
+            ui_font,
+            self.state.active_tab,
+            self.hovered_tab,
+            grabber_count,
+            active_downloads,
+            self.config.custom_titlebar,
+            self.is_maximized,
+            self.is_window_focused,
+        );
+
+        let content: Element<'_, Message> = match self.state.active_tab {
+            ViewTab::Downloads => downloads::view(
+                theme_cfg,
+                ui_font,
+                &self.packages,
+                &self.downloads_search,
+                self.state.download_filter,
+                self.selected_download_id,
+                self.state.inspector_open,
+                self.inspector_checksum_algo,
+                &self.inspector_checksum_input,
+            ),
+            ViewTab::LinkGrabber => linkgrabber::view(
+                theme_cfg,
+                ui_font,
+                &self.grabbed_packages,
+                &self.grabber_quick_url,
+                self.config.clipboard_monitor_enabled,
+            ),
+            ViewTab::Plugins => plugins_view::view(
+                theme_cfg,
+                ui_font,
+                &self.plugin_snapshots,
+                &self.config.plugins,
+                &self.plugin_test_url,
+                self.plugin_test_result.as_deref(),
+            ),
+            ViewTab::Settings => settings::view(
+                theme_cfg,
+                ui_font,
+                settings::SettingsContext {
+                    active_tab: self.state.settings_tab,
+                    cfg: &self.config,
+                    theme_names: self.theme_manager.theme_names(),
+                    font_families: &self.font_families,
+                    new_password_input: &self.new_password_input,
+                    logs: &self.logs,
+                    log_filter: self.log_filter,
+                    history: &self.history,
+                },
+            ),
+        };
+
+        let speed_slice: Vec<u64> = self.speed_history.iter().copied().collect();
+        let bottom_bar = status_bar::view(
+            theme_cfg,
+            ui_font,
+            &self.packages,
+            &speed_slice,
+            self.config.speed_limit_enabled,
+            self.config.speed_limit_kbps,
+            self.config.clipboard_monitor_enabled,
+            self.active_link_checks > 0,
+        );
+
+        let base = container(
+            column![
+                top_bar,
+                border_vert(1.0, theme_cfg.border),
+                container(content)
+                    .width(iced::Length::Fill)
+                    .height(iced::Length::Fill),
+                border_vert(1.0, theme_cfg.border),
+                bottom_bar,
+            ]
+            .width(iced::Length::Fill)
+            .height(iced::Length::Fill),
+        )
+        .width(iced::Length::Fill)
+        .height(iced::Length::Fill)
+        .style(styles::main_background(theme_cfg))
+        .boxed();
+
+        let base: Element<'_, Message> =
+            if cfg!(target_os = "windows") && self.config.custom_titlebar && !self.is_maximized {
+                iced::widget::container(base)
+                    .padding(iced::Padding {
+                        top: 0.0,
+                        right: 0.0,
+                        bottom: 1.0,
+                        left: 0.0,
+                    })
+                    .width(iced::Length::Fill)
+                    .height(iced::Length::Fill)
+                    .boxed()
+            } else {
+                base
+            };
+
+        let mut layers = vec![base];
+        if self.config.custom_titlebar && !self.is_maximized {
+            layers.push(resize_handles_overlay());
+        }
+        stack(layers).boxed()
+    }
+
+    fn save_and_sync_config(&self) {
+        self.config.save();
+        self.engine
+            .send(EngineCommand::UpdateConfig(Box::new(self.config.clone())));
+    }
+
+    fn push_log(&mut self, level: LogLevel, source: String, message: String) {
+        self.logs.push(LogEntry {
+            timestamp: chrono::Utc::now().timestamp(),
+            level,
+            source,
+            message,
+        });
+        if self.logs.len() > 1000 {
+            self.logs.drain(0..200);
+        }
+    }
+
+    fn analyze_and_stage_task(
+        &mut self,
+        urls: Vec<String>,
+        package_name: String,
+        save_dir: PathBuf,
+        auto_extract: bool,
+        password: Option<String>,
+        start_immediately: bool,
+    ) -> Task<Message> {
+        if start_immediately {
+            let pkg_title = if package_name.is_empty() {
+                urls.first()
+                    .map(|u| host_from_url(u))
+                    .unwrap_or_else(|| "Downloads".to_string())
+            } else {
+                package_name
+            };
+            let dest_dir = if self.config.create_package_subfolder {
+                save_dir.join(model::sanitize_filename(&pkg_title))
+            } else {
+                save_dir
+            };
+            let mut pkg = DownloadPackage::new(pkg_title, dest_dir.clone());
+            pkg.auto_extract = auto_extract;
+            pkg.archive_password = password;
+            for url in urls {
+                let host = host_from_url(&url);
+                let plugin_id = self
+                    .engine
+                    .plugins()
+                    .match_plugin(&url)
+                    .map(|p| p.meta().id)
+                    .unwrap_or_else(|| "direct".to_string());
+                let fallback_name = url
+                    .split('/')
+                    .next_back()
+                    .and_then(|s| s.split('?').next())
+                    .filter(|s| !s.is_empty())
+                    .map(model::sanitize_filename)
+                    .unwrap_or_else(|| "download.bin".to_string());
+                let mut item = DownloadItem::new(
+                    pkg.id,
+                    url,
+                    host,
+                    plugin_id,
+                    fallback_name,
+                    dest_dir.clone(),
+                );
+                item.extract_after_download = auto_extract;
+                pkg.items.push(item);
+            }
+            self.engine.send(EngineCommand::AddPackage {
+                package: pkg,
+                start_immediately: true,
+            });
+            return Task::none();
+        }
+
+        self.active_link_checks += 1;
+        let plugins: PluginManager = self.engine.plugins().clone();
+        Task::perform(
+            async move {
+                let mut links = Vec::new();
+                for url in urls {
+                    let host = host_from_url(&url);
+                    match plugins.check_link(&url).await {
+                        Ok((meta, res)) => {
+                            links.push(GrabbedLink {
+                                id: Uuid::new_v4(),
+                                url,
+                                host,
+                                plugin_id: meta.id,
+                                filename: res.filename.unwrap_or_else(|| "download.bin".into()),
+                                size: res.size,
+                                status: res.status,
+                                selected: true,
+                                checksum: None,
+                            });
+                        }
+                        Err(e) => {
+                            let pid = plugins
+                                .match_plugin(&url)
+                                .map(|p| p.meta().id)
+                                .unwrap_or_else(|| "direct".into());
+                            links.push(GrabbedLink {
+                                id: Uuid::new_v4(),
+                                url,
+                                host,
+                                plugin_id: pid,
+                                filename: "Unknown".into(),
+                                size: None,
+                                status: LinkStatus::Error(e.to_string()),
+                                selected: true,
+                                checksum: None,
+                            });
+                        }
+                    }
+                }
+                let final_name = if package_name.is_empty() {
+                    links
+                        .first()
+                        .map(|l| l.host.clone())
+                        .unwrap_or_else(|| "Grabbed Links".to_string())
+                } else {
+                    package_name
+                };
+                (final_name, save_dir, auto_extract, password, links)
+            },
+            |(package_name, save_dir, auto_extract, password, links)| {
+                Message::GrabberLinksAnalyzed {
+                    package_name,
+                    save_dir,
+                    auto_extract,
+                    password,
+                    links,
+                }
+            },
+        )
+    }
+
+    fn enqueue_grabbed_package(&self, gp: GrabbedPackage, paused: bool) {
+        let dest_dir = if self.config.create_package_subfolder {
+            gp.save_dir.join(model::sanitize_filename(&gp.name))
+        } else {
+            gp.save_dir
+        };
+        let mut pkg = DownloadPackage::new(gp.name, dest_dir.clone());
+        pkg.auto_extract = gp.auto_extract;
+        pkg.archive_password = gp.archive_password;
+
+        for link in gp.links {
+            let mut item = DownloadItem::new(
+                pkg.id,
+                link.url,
+                link.host,
+                link.plugin_id,
+                link.filename,
+                dest_dir.clone(),
+            );
+            item.total_bytes = link.size;
+            item.checksum = link.checksum;
+            item.extract_after_download = gp.auto_extract;
+            pkg.items.push(item);
+        }
+        self.engine.send(EngineCommand::AddPackage {
+            package: pkg,
+            start_immediately: !paused,
+        });
+    }
+}
+
+fn load_history_task() -> Task<Message> {
+    Task::perform(
+        async {
+            if let Ok(db) = db::DownloadDatabase::new(path::database_file()).await {
+                db.get_history(100).await.unwrap_or_default()
+            } else {
+                Vec::new()
+            }
+        },
+        Message::HistoryLoaded,
+    )
+}
+
+fn handle_window_event(
+    event: iced::Event,
+    _status: iced::event::Status,
+    id: iced::window::Id,
+) -> Option<Message> {
+    match event {
+        iced::Event::Window(iced::window::Event::Resized(size)) => {
+            Some(Message::WindowResized(size))
+        }
+        iced::Event::Window(iced::window::Event::Focused) => {
+            Some(Message::WindowFocusedChanged(true))
+        }
+        iced::Event::Window(iced::window::Event::Unfocused) => {
+            Some(Message::WindowFocusedChanged(false))
+        }
+        iced::Event::Window(iced::window::Event::CloseRequested) => Some(Message::WindowClose),
+        iced::Event::Window(iced::window::Event::Closed) => Some(Message::WindowClosed(id)),
+        _ => None,
+    }
+}
+
+fn trigger_os_power_action(sleep: bool) {
+    #[cfg(target_os = "windows")]
+    {
+        if sleep {
+            let _ = std::process::Command::new("rundll32.exe")
+                .args(["powrprof.dll,SetSuspendState", "0,1,0"])
+                .spawn();
+        } else {
+            let _ = std::process::Command::new("shutdown")
+                .args(["/s", "/t", "5"])
+                .spawn();
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = sleep;
+        let _ = std::process::Command::new("systemctl")
+            .arg(if sleep { "suspend" } else { "poweroff" })
+            .spawn();
+    }
+}

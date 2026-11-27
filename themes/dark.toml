@@ -1,0 +1,21 @@
+name = "Dark"
+background = "#161616"
+surface = "#191919"
+surface_hover = "#282828"
+border = "#282828"
+primary = "#ffffff"
+accent = "#888888"
+text = "#f0f0f0"
+text_muted = "#787878"
+success = "#4ade80"
+warning = "#fbbf24"
+danger = "#f87171"
+progress_fill = "#ffffff"
+progress_track = "#2a2a2a"
+
+[border_radius]
+xs = 2.0
+sm = 4.0
+md = 6.0
+lg = 8.0
+xl = 16.0

@@ -1,0 +1,19 @@
+[package]
+name = "yoink-plugin-mega"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+aes.workspace = true
+async-trait.workspace = true
+base64.workspace = true
+cbc.workspace = true
+model.workspace = true
+regex.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+yoink-plugin-sdk.workspace = true

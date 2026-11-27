@@ -1,0 +1,21 @@
+name = "Light"
+background = "#f5f5f7"
+surface = "#ffffff"
+surface_hover = "#e8e8ed"
+border = "#dcdce2"
+primary = "#18181b"
+accent = "#71717a"
+text = "#18181b"
+text_muted = "#71717a"
+success = "#16a34a"
+warning = "#d97706"
+danger = "#dc2626"
+progress_fill = "#18181b"
+progress_track = "#e4e4e7"
+
+[border_radius]
+xs = 2.0
+sm = 4.0
+md = 6.0
+lg = 8.0
+xl = 16.0

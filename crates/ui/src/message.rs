@@ -134,4 +134,14 @@ pub enum Message {
     SetUiFontSize(u16),
     ToggleCustomTitlebar(bool),
     ToggleMinimizeToTray(bool),
+
+    // Updates
+    CheckForUpdates,
+    UpdateCheckFinished(Result<Option<updater::UpdateInfo>, String>),
+    StartUpdateDownload(updater::UpdateInfo),
+    UpdateDownloadProgress(i16),
+    UpdateDownloadFinished(Result<updater::UpdateInfo, String>),
+    ApplyUpdateAndRestart,
+    UpdateApplied,
+    OpenUrl(String),
 }

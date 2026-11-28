@@ -13,6 +13,7 @@ members = [
     "crates/engine",
     "crates/clipboard",
     "crates/component",
+    "crates/updater",
     "crates/ui",
     "plugins/mega",
     "plugins/gofile",
@@ -42,6 +43,7 @@ extractor = { path = "crates/extractor" }
 engine = { path = "crates/engine" }
 clipboard = { path = "crates/clipboard" }
 component = { path = "crates/component" }
+updater = { path = "crates/updater" }
 
 yoink-plugin-mega = { path = "plugins/mega" }
 yoink-plugin-gofile = { path = "plugins/gofile" }
@@ -67,6 +69,7 @@ tracing = "0.1"
 tracing-subscriber = "0.3"
 turso = { version = "0.8", default-features = false }
 url = "2.5"
+velopack = "1.2"
 walkdir = "2.5"
 windows = "0.62"
 zip = { version = "8.6", default-features = false, features = ["deflate-flate2"] }

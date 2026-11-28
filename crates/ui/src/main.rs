@@ -16,6 +16,8 @@ mod views;
 mod window_decorations;
 
 fn main() -> iced::Result {
+    updater::init();
+
     path::init_app_start_time();
 
     let _ = tracing_subscriber::fmt()

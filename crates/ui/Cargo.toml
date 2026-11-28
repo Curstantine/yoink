@@ -45,6 +45,7 @@ tokio = { workspace = true, features = ["rt", "time"] }
 tracing.workspace = true
 tracing-subscriber = { workspace = true, features = ["env-filter"] }
 tray-icon.workspace = true
+updater.workspace = true
 uuid.workspace = true
 yoink-plugin-sdk.workspace = true
 

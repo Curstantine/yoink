@@ -14,6 +14,7 @@ mod general;
 mod logs;
 mod plugins;
 mod sidebar;
+mod updates;
 
 pub const PAGE_SPACING: f32 = 18.0;
 pub const PAGE_PADDING: Padding = Padding {
@@ -60,6 +61,7 @@ pub struct SettingsContext<'a> {
     pub plugin_snapshots: &'a [PluginSnapshot],
     pub plugin_test_url: &'a str,
     pub plugin_test_result: Option<&'a str>,
+    pub update_status: &'a updater::UpdateStatus,
 }
 
 pub fn view<'a>(
@@ -68,7 +70,7 @@ pub fn view<'a>(
     ctx: SettingsContext<'a>,
 ) -> Element<'a, Message> {
     let font = font.into();
-    let sidebar_el = sidebar::view(theme_cfg, font, ctx.active_tab);
+    let sidebar_el = sidebar::view(theme_cfg, font, ctx.active_tab, ctx.update_status);
 
     let content = match ctx.active_tab {
         SettingsTab::General => general::view(theme_cfg, font, &ctx),

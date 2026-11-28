@@ -7,6 +7,7 @@ use component::{border_vert, styles, ContextMenuAction, ContextMenuState};
 use config::{AppConfig, AppState, SettingsTab, ViewTab};
 use crossbeam_channel::Receiver;
 use engine::{DownloadEngine, EngineCommand, EngineEvent};
+use iced::futures::SinkExt;
 use iced::widget::{column, container, stack, Space, Widget};
 use iced::{Element, Subscription, Task, Theme};
 use model::{
@@ -72,6 +73,7 @@ pub struct App {
     // Settings view state
     new_password_input: String,
     context_menu: Option<ContextMenuState>,
+    update_status: updater::UpdateStatus,
 }
 
 impl App {
@@ -138,6 +140,7 @@ impl App {
             log_filter: None,
             new_password_input: String::new(),
             context_menu: None,
+            update_status: updater::UpdateStatus::Checking,
         };
 
         let history_task = load_history_task();
@@ -145,6 +148,7 @@ impl App {
             async { tokio::task::spawn_blocking(font::list_font_families).await.unwrap_or_default() },
             Message::FontsLoaded,
         );
+        let update_task = Task::perform(updater::check_for_updates(), Message::UpdateCheckFinished);
 
         (
             app,
@@ -152,6 +156,7 @@ impl App {
                 open_task.map(Message::WindowOpened),
                 history_task,
                 fonts_task,
+                update_task,
             ]),
         )
     }
@@ -1075,6 +1080,89 @@ impl App {
                 self.config.save();
                 Task::none()
             }
+
+            // Updates
+            Message::CheckForUpdates => {
+                self.update_status = updater::UpdateStatus::Checking;
+                Task::perform(updater::check_for_updates(), Message::UpdateCheckFinished)
+            }
+            Message::UpdateCheckFinished(result) => {
+                self.update_status = match result {
+                    Ok(Some(info)) => updater::UpdateStatus::Available(info),
+                    Ok(None) => updater::UpdateStatus::UpToDate,
+                    Err(err) => updater::UpdateStatus::Failed(err),
+                };
+                Task::none()
+            }
+            Message::StartUpdateDownload(info) => {
+                self.update_status = updater::UpdateStatus::Downloading {
+                    info: info.clone(),
+                    percent: 0,
+                };
+                Task::stream(iced::stream::channel(100, async move |mut sender| {
+                    let mut cb_sender = sender.clone();
+                    let info_clone = info.clone();
+                    let res = tokio::task::spawn_blocking(move || {
+                        updater::download_update(move |pct| {
+                            let _ = cb_sender.try_send(Message::UpdateDownloadProgress(pct));
+                        })
+                    })
+                    .await;
+
+                    match res {
+                        Ok(Ok(())) => {
+                            let _ = sender
+                                .send(Message::UpdateDownloadFinished(Ok(info_clone)))
+                                .await;
+                        }
+                        Ok(Err(err)) => {
+                            let _ = sender.send(Message::UpdateDownloadFinished(Err(err))).await;
+                        }
+                        Err(join_err) => {
+                            let _ = sender
+                                .send(Message::UpdateDownloadFinished(Err(join_err.to_string())))
+                                .await;
+                        }
+                    }
+                }))
+            }
+            Message::UpdateDownloadProgress(percent) => {
+                if let updater::UpdateStatus::Downloading { ref info, .. } = self.update_status {
+                    self.update_status = updater::UpdateStatus::Downloading {
+                        info: info.clone(),
+                        percent,
+                    };
+                }
+                Task::none()
+            }
+            Message::UpdateDownloadFinished(result) => {
+                self.update_status = match result {
+                    Ok(info) => updater::UpdateStatus::ReadyToRestart { info },
+                    Err(err) => updater::UpdateStatus::Failed(err),
+                };
+                Task::none()
+            }
+            Message::ApplyUpdateAndRestart => {
+                self.state.save();
+                self.config.save();
+                Task::perform(
+                    async move {
+                        tokio::task::spawn_blocking(updater::apply_update_and_restart)
+                            .await
+                            .map_err(|e| e.to_string())
+                            .and_then(|r| r)
+                    },
+                    |res| match res {
+                        Ok(()) => Message::UpdateApplied,
+                        Err(err) => Message::UpdateDownloadFinished(Err(err)),
+                    },
+                )
+            }
+            Message::UpdateApplied => Task::none(),
+            Message::OpenUrl(url) => {
+                updater::open_in_browser(&url);
+                Task::none()
+            }
         }
     }
 
@@ -1139,6 +1227,7 @@ impl App {
                     plugin_snapshots: &self.plugin_snapshots,
                     plugin_test_url: &self.plugin_test_url,
                     plugin_test_result: self.plugin_test_result.as_deref(),
+                    update_status: &self.update_status,
                 },
             ),
         };

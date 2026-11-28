@@ -2,7 +2,7 @@ use iced::widget::{column, container, row, Space, Widget};
 use iced::{Alignment, Element, Length};
 
 use crate::message::Message;
-use component::{border_hori, border_vert, button, icons, styles, text};
+use component::{border_hori, button, icons, styles, text};
 use config::SettingsTab;
 use theme::ThemeConfig;
 
@@ -12,6 +12,7 @@ pub fn view<'a>(
     theme_cfg: &'a ThemeConfig,
     font: font::Font,
     active_tab: SettingsTab,
+    update_status: &'a updater::UpdateStatus,
 ) -> Element<'a, Message> {
     let sidebar_title = column![
         text(font, "Preferences")
@@ -55,21 +56,7 @@ pub fn view<'a>(
         .on_press(Message::SelectSettingsTab(tab))
     };
 
-    let version_footer = column![
-        border_vert(1.0, theme_cfg.border),
-        container(
-            row![
-                Space::new().width(Length::Fill),
-                text(font, format!("v{}", env!("CARGO_PKG_VERSION")))
-                    .size(font.px(10.0))
-                    .color(theme_cfg.text_muted),
-            ]
-            .align_y(Alignment::Center),
-        )
-        .padding(SIDEBAR_PADDING)
-        .width(Length::Fill),
-    ]
-    .width(Length::Fill);
+    let update_section = updates::view_update_section(theme_cfg, font, update_status);
 
     let nav_col = column![
         sidebar_title,
@@ -104,7 +91,7 @@ pub fn view<'a>(
             "Activity logs & completed",
         ),
         Space::new().height(Length::Fill),
-        version_footer,
+        update_section,
     ]
     .width(SIDEBAR_WIDTH)
     .height(Length::Fill);

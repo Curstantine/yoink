@@ -43,7 +43,7 @@ pub fn view<'a>(
         text_input("Paste URLs here to analyze & stage...", quick_url)
             .on_input(Message::GrabberQuickUrlChanged)
             .on_submit(Message::GrabberQuickAdd)
-            .padding([6, 10])
+            .padding([4, 8])
             .size(font.px(12.0))
             .width(Length::Fill)
             .style(styles::search_input_style(theme_cfg)),
@@ -52,7 +52,7 @@ pub fn view<'a>(
                 .size(font.px(11.5))
                 .color(theme_cfg.background),
         )
-        .padding([6, 12])
+        .padding([4, 8])
         .style(styles::primary_button(theme_cfg))
         .on_press(Message::GrabberQuickAdd),
         button(
@@ -60,7 +60,7 @@ pub fn view<'a>(
                 .size(font.px(11.5))
                 .color(theme_cfg.text),
         )
-        .padding([6, 10])
+        .padding([4, 8])
         .style(styles::secondary_button(theme_cfg))
         .on_press(Message::GrabberImportFile),
         button(
@@ -68,7 +68,7 @@ pub fn view<'a>(
                 .size(font.px(11.5))
                 .color(theme_cfg.text),
         )
-        .padding([6, 10])
+        .padding([4, 8])
         .style(styles::secondary_button(theme_cfg))
         .on_press(Message::GrabberExportFile),
     ]

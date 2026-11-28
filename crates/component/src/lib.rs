@@ -59,7 +59,7 @@ pub fn chip<'a, M: Clone + 'static>(
                 theme_cfg.text_muted
             }),
     )
-    .padding([3, 8])
+    .padding([3, 6])
     .style(styles::ghost_button(theme_cfg, is_active))
     .on_press(on_press)
     .boxed()
@@ -88,7 +88,7 @@ pub fn chip_with_icon<'a, M: Clone + 'static>(
         ]
         .align_y(Alignment::Center),
     )
-    .padding([3, 8])
+    .padding([3, 6])
     .style(styles::ghost_button(theme_cfg, is_active))
     .on_press(on_press)
     .boxed()

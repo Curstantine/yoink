@@ -39,7 +39,7 @@ pub fn view<'a>(
             .spacing(5)
             .align_y(Alignment::Center),
         )
-        .padding([5, 10])
+        .padding([4, 8])
         .style(styles::secondary_button(theme_cfg))
         .on_press(Message::StartAll),
         button(
@@ -52,7 +52,7 @@ pub fn view<'a>(
             .spacing(5)
             .align_y(Alignment::Center),
         )
-        .padding([5, 10])
+        .padding([4, 8])
         .style(styles::secondary_button(theme_cfg))
         .on_press(Message::PauseAll),
         button(
@@ -65,7 +65,7 @@ pub fn view<'a>(
             .spacing(5)
             .align_y(Alignment::Center),
         )
-        .padding([5, 10])
+        .padding([4, 8])
         .style(styles::secondary_button(theme_cfg))
         .on_press(Message::StopAll),
         button(
@@ -78,14 +78,14 @@ pub fn view<'a>(
             .spacing(5)
             .align_y(Alignment::Center),
         )
-        .padding([5, 10])
+        .padding([4, 8])
         .style(styles::secondary_button(theme_cfg))
         .on_press(Message::ClearCompleted),
         Space::new().width(8),
         text_input("Filter downloads...", search)
             .on_input(Message::DownloadsSearchChanged)
-            .padding([5, 10])
-            .size(font.px(11.5))
+            .padding([4, 8])
+            .size(font.px(12.0))
             .width(Length::Fixed(210.0))
             .style(styles::search_input_style(theme_cfg)),
         Space::new().width(Length::Fill),
@@ -101,7 +101,7 @@ pub fn view<'a>(
             .size(font.px(11.0))
             .color(theme_cfg.text),
         )
-        .padding([5, 10])
+        .padding([4, 8])
         .style(styles::secondary_button(theme_cfg))
         .on_press(Message::ToggleInspector),
     ]
@@ -596,7 +596,7 @@ fn render_inspector<'a>(
                         .size(font.px(11.0))
                         .color(theme_cfg.text),
                 )
-                .padding([4, 10])
+                .padding([4, 8])
                 .style(styles::secondary_button(theme_cfg))
                 .on_press(Message::InspectorVerifyChecksum),
                 text(font, cksum_badge)

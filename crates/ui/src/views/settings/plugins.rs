@@ -27,19 +27,22 @@ pub fn view<'a>(
         )
         .on_input(Message::PluginTestUrlChanged)
         .on_submit(Message::PluginTestProbe)
-        .padding([6, 10])
+        .padding(INPUT_PADDING)
         .size(font.px(12.0))
         .width(Length::Fill)
         .style(styles::search_input_style(theme_cfg)),
         button(
             text(font, "Test URL")
-                .size(font.px(11.5))
+                .size(font.px(12.0))
                 .color(theme_cfg.background),
         )
-        .padding([6, 14])
+        .padding(BUTTON_PADDING_MD)
         .style(styles::primary_button(theme_cfg))
         .on_press(Message::PluginTestProbe),
-    ]];
+    ]
+    .spacing(SPACE_SM)
+    .align_y(Alignment::Center)]
+    .spacing(SPACE_MD);
 
     if let Some(res) = ctx.plugin_test_result {
         probe_bar = probe_bar.push(
@@ -140,7 +143,7 @@ pub fn view<'a>(
                             value: SettingValue::String(v),
                         })
                         .padding(INPUT_PADDING)
-                        .size(font.px(11.5))
+                        .size(font.px(12.0))
                         .width(Length::Fixed(SETTING_DROPDOWN_WIDTH))
                         .style(styles::search_input_style(theme_cfg))
                         .boxed()
@@ -162,7 +165,7 @@ pub fn view<'a>(
                             }
                         })
                         .padding(INPUT_PADDING)
-                        .size(font.px(11.5))
+                        .size(font.px(12.0))
                         .width(Length::Fixed(100.0))
                         .style(styles::search_input_style(theme_cfg))
                         .boxed()
@@ -190,7 +193,8 @@ pub fn view<'a>(
                                 value: SettingValue::String(val),
                             }
                         })
-                        .text_size(font.px(11.5))
+                        .padding(INPUT_PADDING)
+                        .text_size(font.px(12.0))
                         .style(styles::pick_list_style(theme_cfg))
                         .menu_style(styles::menu_style(theme_cfg))
                         .boxed()

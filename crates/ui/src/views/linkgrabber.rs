@@ -4,32 +4,11 @@ use iced::widget::{column, container, mouse_area, row, scrollable, text_input, S
 use iced::{Alignment, Background, Border, Element, Length, Padding};
 
 use crate::message::Message;
-use component::{badge, button, empty_state, icons, styles, text, ContextMenuTarget};
+use component::{
+    badge, button, empty_state, icons, square_icon_button, styles, text, ContextMenuTarget,
+};
 use model::{format_bytes, GrabbedPackage, LinkStatus};
 use theme::ThemeConfig;
-
-fn square_icon_button<'a>(
-    theme_cfg: &'a ThemeConfig,
-    svg: &'static str,
-    icon_size: f32,
-    btn_size: f32,
-    color: iced::Color,
-    on_press: Message,
-) -> Element<'a, Message> {
-    button(
-        container(icons::icon(svg, icon_size, color))
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .center_x(Length::Fill)
-            .center_y(Length::Fill),
-    )
-    .padding(0)
-    .width(Length::Fixed(btn_size))
-    .height(Length::Fixed(btn_size))
-    .style(styles::ghost_button(theme_cfg, false))
-    .on_press(on_press)
-    .boxed()
-}
 
 pub fn view<'a>(
     theme_cfg: &'a ThemeConfig,

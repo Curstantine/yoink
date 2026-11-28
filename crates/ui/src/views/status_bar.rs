@@ -44,15 +44,13 @@ pub fn view<'a>(
         }
     }
 
-    let left = row![
-        text(
-            font,
-            format!("Active: {active}  •  Queued: {queued}  •  Done: {completed}")
-        )
-        .size(font.px(11.0))
-        .color(theme_cfg.text_muted)
-        .boxed(),
-    ]
+    let left = row![text(
+        font,
+        format!("Active: {active}  •  Queued: {queued}  •  Done: {completed}")
+    )
+    .size(font.px(11.0))
+    .color(theme_cfg.text_muted)
+    .boxed(),]
     .spacing(10)
     .align_y(Alignment::Center);
 
@@ -122,6 +120,8 @@ pub fn view<'a>(
                 } else {
                     theme_cfg.text_muted
                 })
+                .width(Length::Fixed(64.0))
+                .align_x(iced::alignment::Horizontal::Right)
                 .boxed(),
         );
 

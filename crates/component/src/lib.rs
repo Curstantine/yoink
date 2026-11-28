@@ -96,6 +96,29 @@ pub fn chip_with_icon<'a, M: Clone + 'static>(
     .boxed()
 }
 
+pub fn square_icon_button<'a, M: Clone + 'static>(
+    theme_cfg: &'a ThemeConfig,
+    svg: &'static str,
+    icon_size: f32,
+    btn_size: f32,
+    color: Color,
+    on_press: M,
+) -> Element<'a, M> {
+    button(
+        container(icons::icon(svg, icon_size, color).boxed())
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .center_x(Length::Fill)
+            .center_y(Length::Fill),
+    )
+    .padding(0)
+    .width(Length::Fixed(btn_size))
+    .height(Length::Fixed(btn_size))
+    .style(styles::ghost_button(theme_cfg, false))
+    .on_press(on_press)
+    .boxed()
+}
+
 pub fn badge<'a, M: 'a>(
     theme_cfg: &'a ThemeConfig,
     font: impl Into<Font>,

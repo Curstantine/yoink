@@ -5,7 +5,8 @@ use iced::{Alignment, Color, Element, Length, Padding};
 
 use crate::message::Message;
 use component::{
-    badge, button, chip, empty_state, icons, styles, text, ContextMenuTarget, ProgressBar,
+    badge, button, chip, empty_state, icons, square_icon_button, styles, text, ContextMenuTarget,
+    ProgressBar,
 };
 use model::{
     format_bytes, format_eta, format_speed, DownloadFilter, DownloadItem, DownloadPackage,
@@ -26,7 +27,7 @@ pub fn view<'a>(
         button(
             row![
                 icons::icon(icons::PLAY_SVG, 13.0, theme_cfg.text),
-                text(font, "Start All")
+                text(font, "Start")
                     .size(font.px(11.5))
                     .color(theme_cfg.text),
             ]
@@ -39,7 +40,7 @@ pub fn view<'a>(
         button(
             row![
                 icons::icon(icons::PAUSE_SVG, 13.0, theme_cfg.text),
-                text(font, "Pause All")
+                text(font, "Pause")
                     .size(font.px(11.5))
                     .color(theme_cfg.text),
             ]
@@ -52,7 +53,7 @@ pub fn view<'a>(
         button(
             row![
                 icons::icon(icons::STOP_SVG, 13.0, theme_cfg.text),
-                text(font, "Stop All")
+                text(font, "Stop")
                     .size(font.px(11.5))
                     .color(theme_cfg.text),
             ]
@@ -64,7 +65,7 @@ pub fn view<'a>(
         .on_press(Message::StopAll),
         button(
             row![
-                icons::icon(icons::CHECK_SVG, 13.0, theme_cfg.text),
+                icons::icon(icons::CHECK_DOUBLE_SVG, 13.0, theme_cfg.text),
                 text(font, "Clear Done")
                     .size(font.px(11.5))
                     .color(theme_cfg.text),
@@ -137,33 +138,45 @@ pub fn view<'a>(
         };
 
         let pkg_primary_action = if pkg.items.iter().any(|i| i.status.can_pause()) {
-            button(icons::icon(
+            square_icon_button(
+                theme_cfg,
                 icons::PAUSE_SVG,
                 13.0,
-                theme_cfg.warning_color(),
-            ))
-            .padding([4, 6])
-            .style(styles::ghost_button(theme_cfg, false))
-            .on_press(Message::PausePackage(pkg.id))
+                24.0,
+                theme_cfg.text,
+                Message::PausePackage(pkg.id),
+            )
         } else if pkg.items.iter().any(|i| i.status.can_start()) {
-            button(icons::icon(icons::PLAY_SVG, 13.0, theme_cfg.success))
-                .padding([4, 6])
-                .style(styles::ghost_button(theme_cfg, false))
-                .on_press(Message::StartPackage(pkg.id))
+            square_icon_button(
+                theme_cfg,
+                icons::PLAY_SVG,
+                13.0,
+                24.0,
+                theme_cfg.text,
+                Message::StartPackage(pkg.id),
+            )
         } else {
-            button(icons::icon(icons::FOLDER_SVG, 13.0, theme_cfg.text))
-                .padding([4, 6])
-                .style(styles::ghost_button(theme_cfg, false))
-                .on_press(Message::RevealItemInFolder(pkg.save_dir.clone()))
+            square_icon_button(
+                theme_cfg,
+                icons::FOLDER_SVG,
+                13.0,
+                24.0,
+                theme_cfg.text,
+                Message::RevealItemInFolder(pkg.save_dir.clone()),
+            )
         };
 
         let pkg_header = mouse_area(
             container(
                 row![
-                    button(icons::icon(chevron, 14.0, theme_cfg.text_muted))
-                        .padding([2, 4])
-                        .style(styles::ghost_button(theme_cfg, false))
-                        .on_press(Message::TogglePackageExpanded(pkg.id)),
+                    square_icon_button(
+                        theme_cfg,
+                        chevron,
+                        14.0,
+                        24.0,
+                        theme_cfg.text_muted,
+                        Message::TogglePackageExpanded(pkg.id),
+                    ),
                     column![
                         row![
                             text(font, pkg.name.clone())
@@ -209,10 +222,14 @@ pub fn view<'a>(
                     Space::new().width(Length::Fixed(64.0)),
                     row![
                         pkg_primary_action,
-                        button(icons::icon(icons::TRASH_SVG, 13.0, theme_cfg.danger))
-                            .padding([4, 6])
-                            .style(styles::ghost_button(theme_cfg, false))
-                            .on_press(Message::RemovePackage(pkg.id, false)),
+                        square_icon_button(
+                            theme_cfg,
+                            icons::TRASH_SVG,
+                            13.0,
+                            24.0,
+                            theme_cfg.danger,
+                            Message::RemovePackage(pkg.id, false),
+                        ),
                     ]
                     .spacing(2),
                 ]
@@ -316,24 +333,32 @@ fn render_item_row<'a>(
         .unwrap_or_else(|| "—".to_string());
 
     let primary_action = if item.status.can_pause() {
-        button(icons::icon(
+        square_icon_button(
+            theme_cfg,
             icons::PAUSE_SVG,
             13.0,
-            theme_cfg.warning_color(),
-        ))
-        .padding([4, 6])
-        .style(styles::ghost_button(theme_cfg, false))
-        .on_press(Message::PauseItem(item.id))
+            22.0,
+            theme_cfg.text,
+            Message::PauseItem(item.id),
+        )
     } else if item.status.can_start() {
-        button(icons::icon(icons::PLAY_SVG, 13.0, theme_cfg.success))
-            .padding([4, 6])
-            .style(styles::ghost_button(theme_cfg, false))
-            .on_press(Message::StartItem(item.id))
+        square_icon_button(
+            theme_cfg,
+            icons::PLAY_SVG,
+            13.0,
+            22.0,
+            theme_cfg.text,
+            Message::StartItem(item.id),
+        )
     } else {
-        button(icons::icon(icons::FOLDER_SVG, 13.0, theme_cfg.text))
-            .padding([4, 6])
-            .style(styles::ghost_button(theme_cfg, false))
-            .on_press(Message::RevealItemInFolder(item.dest_path()))
+        square_icon_button(
+            theme_cfg,
+            icons::FOLDER_SVG,
+            13.0,
+            22.0,
+            theme_cfg.text,
+            Message::RevealItemInFolder(item.dest_path()),
+        )
     };
 
     let row_content = container(
@@ -382,10 +407,14 @@ fn render_item_row<'a>(
                 .width(Length::Fixed(64.0)),
             row![
                 primary_action,
-                button(icons::icon(icons::TRASH_SVG, 13.0, theme_cfg.danger))
-                    .padding([4, 6])
-                    .style(styles::ghost_button(theme_cfg, false))
-                    .on_press(Message::RemoveItem(item.id, false)),
+                square_icon_button(
+                    theme_cfg,
+                    icons::TRASH_SVG,
+                    13.0,
+                    22.0,
+                    theme_cfg.danger,
+                    Message::RemoveItem(item.id, false),
+                ),
             ]
             .spacing(2),
         ]

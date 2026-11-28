@@ -228,10 +228,6 @@ fn default_window_height() -> f32 {
     740.0
 }
 
-fn default_inspector_height() -> f32 {
-    210.0
-}
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AppState {
     #[serde(default)]
@@ -242,10 +238,6 @@ pub struct AppState {
     pub window_width: f32,
     #[serde(default = "default_window_height")]
     pub window_height: f32,
-    #[serde(default)]
-    pub inspector_open: bool,
-    #[serde(default = "default_inspector_height")]
-    pub inspector_height: f32,
     #[serde(default)]
     pub download_filter: DownloadFilter,
     #[serde(default)]
@@ -261,8 +253,6 @@ impl Default for AppState {
             settings_tab: SettingsTab::General,
             window_width: default_window_width(),
             window_height: default_window_height(),
-            inspector_open: true,
-            inspector_height: default_inspector_height(),
             download_filter: DownloadFilter::All,
             sort_field: DownloadSortField::Added,
             sort_dir: SortDirection::Ascending,

@@ -3,8 +3,8 @@ use std::path::PathBuf;
 use config::{SettingsTab, ViewTab};
 use iced::window;
 use model::{
-    AfterAllAction, ChecksumAlgorithm, ConflictPolicy, DownloadFilter, GrabbedPackage, LogLevel,
-    OverwriteMode, Priority, ProxyMode,
+    AfterAllAction, ConflictPolicy, DownloadFilter, GrabbedPackage, LogLevel, OverwriteMode,
+    ProxyMode,
 };
 use uuid::Uuid;
 use yoink_plugin_sdk::SettingValue;
@@ -58,8 +58,6 @@ pub enum Message {
     // Downloads
     DownloadsSearchChanged(String),
     DownloadsFilterChanged(DownloadFilter),
-    ToggleInspector,
-    SelectDownloadItem(Uuid),
     StartAll,
     PauseAll,
     StopAll,
@@ -68,7 +66,6 @@ pub enum Message {
     ForceStartItem(Uuid),
     PauseItem(Uuid),
     ResetItem(Uuid),
-    SetItemPriority(Uuid, Priority),
     RemoveItem(Uuid, bool),
     StartPackage(Uuid),
     PausePackage(Uuid),
@@ -77,9 +74,6 @@ pub enum Message {
     ExtractItem(Uuid),
     OpenItemFile(PathBuf),
     RevealItemInFolder(PathBuf),
-    InspectorChecksumAlgoChanged(ChecksumAlgorithm),
-    InspectorChecksumInputChanged(String),
-    InspectorVerifyChecksum,
 
     // Plugins
     TogglePlugin(String, bool),
@@ -101,7 +95,6 @@ pub enum Message {
     // Settings
     PickDefaultDownloadDir,
     DefaultDownloadDirPicked(Option<PathBuf>),
-    SetDefaultDownloadDirText(String),
     ToggleCreatePackageSubfolder(bool),
     SetMaxConcurrentDownloads(u32),
     SetMaxChunksPerDownload(u32),

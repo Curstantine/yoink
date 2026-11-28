@@ -1,17 +1,15 @@
 use iced::widget::{
-    column, container, mouse_area, pick_list, row, scrollable, text_input, Space, Widget,
+    column, container, mouse_area, row, scrollable, text_input, Space, Widget,
 };
 use iced::{Alignment, Color, Element, Length, Padding};
-use uuid::Uuid;
 
 use crate::message::Message;
 use component::{
-    badge, border_vert, button, chip, empty_state, icons, styles, text, ChunkProgressBar,
-    ContextMenuTarget, ProgressBar,
+    badge, button, chip, empty_state, icons, styles, text, ContextMenuTarget, ProgressBar,
 };
 use model::{
-    format_bytes, format_eta, format_speed, ChecksumAlgorithm, ChecksumStatus, DownloadFilter,
-    DownloadItem, DownloadPackage, DownloadStatus, ExtractStatus, Priority,
+    format_bytes, format_eta, format_speed, DownloadFilter, DownloadItem, DownloadPackage,
+    DownloadStatus,
 };
 use theme::ThemeConfig;
 
@@ -21,17 +19,13 @@ pub fn view<'a>(
     packages: &'a [DownloadPackage],
     search: &'a str,
     filter: DownloadFilter,
-    selected_id: Option<Uuid>,
-    inspector_open: bool,
-    inspector_checksum_algo: ChecksumAlgorithm,
-    inspector_checksum_input: &'a str,
 ) -> Element<'a, Message> {
     let font = font.into();
 
     let toolbar = row![
         button(
             row![
-                icons::icon(icons::PLAY_SVG, 13.0, theme_cfg.success),
+                icons::icon(icons::PLAY_SVG, 13.0, theme_cfg.text),
                 text(font, "Start All")
                     .size(font.px(11.5))
                     .color(theme_cfg.text),
@@ -44,7 +38,7 @@ pub fn view<'a>(
         .on_press(Message::StartAll),
         button(
             row![
-                icons::icon(icons::PAUSE_SVG, 13.0, theme_cfg.warning_color()),
+                icons::icon(icons::PAUSE_SVG, 13.0, theme_cfg.text),
                 text(font, "Pause All")
                     .size(font.px(11.5))
                     .color(theme_cfg.text),
@@ -57,7 +51,7 @@ pub fn view<'a>(
         .on_press(Message::PauseAll),
         button(
             row![
-                icons::icon(icons::STOP_SVG, 13.0, theme_cfg.danger),
+                icons::icon(icons::STOP_SVG, 13.0, theme_cfg.text),
                 text(font, "Stop All")
                     .size(font.px(11.5))
                     .color(theme_cfg.text),
@@ -70,7 +64,7 @@ pub fn view<'a>(
         .on_press(Message::StopAll),
         button(
             row![
-                icons::icon(icons::CHECK_SVG, 13.0, theme_cfg.text_muted),
+                icons::icon(icons::CHECK_SVG, 13.0, theme_cfg.text),
                 text(font, "Clear Done")
                     .size(font.px(11.5))
                     .color(theme_cfg.text),
@@ -81,29 +75,13 @@ pub fn view<'a>(
         .padding([4, 8])
         .style(styles::secondary_button(theme_cfg))
         .on_press(Message::ClearCompleted),
-        Space::new().width(8),
+        Space::new().width(Length::Fill),
         text_input("Filter downloads...", search)
             .on_input(Message::DownloadsSearchChanged)
             .padding([4, 8])
             .size(font.px(12.0))
             .width(Length::Fixed(210.0))
             .style(styles::search_input_style(theme_cfg)),
-        Space::new().width(Length::Fill),
-        button(
-            text(
-                font,
-                if inspector_open {
-                    "Hide Inspector"
-                } else {
-                    "Show Inspector"
-                }
-            )
-            .size(font.px(11.0))
-            .color(theme_cfg.text),
-        )
-        .padding([4, 8])
-        .style(styles::secondary_button(theme_cfg))
-        .on_press(Message::ToggleInspector),
     ]
     .spacing(6)
     .align_y(Alignment::Center);
@@ -158,6 +136,27 @@ pub fn view<'a>(
             _ => format_bytes(pkg.downloaded_bytes()),
         };
 
+        let pkg_primary_action = if pkg.items.iter().any(|i| i.status.can_pause()) {
+            button(icons::icon(
+                icons::PAUSE_SVG,
+                13.0,
+                theme_cfg.warning_color(),
+            ))
+            .padding([4, 6])
+            .style(styles::ghost_button(theme_cfg, false))
+            .on_press(Message::PausePackage(pkg.id))
+        } else if pkg.items.iter().any(|i| i.status.can_start()) {
+            button(icons::icon(icons::PLAY_SVG, 13.0, theme_cfg.success))
+                .padding([4, 6])
+                .style(styles::ghost_button(theme_cfg, false))
+                .on_press(Message::StartPackage(pkg.id))
+        } else {
+            button(icons::icon(icons::FOLDER_SVG, 13.0, theme_cfg.text))
+                .padding([4, 6])
+                .style(styles::ghost_button(theme_cfg, false))
+                .on_press(Message::RevealItemInFolder(pkg.save_dir.clone()))
+        };
+
         let pkg_header = mouse_area(
             container(
                 row![
@@ -165,7 +164,6 @@ pub fn view<'a>(
                         .padding([2, 4])
                         .style(styles::ghost_button(theme_cfg, false))
                         .on_press(Message::TogglePackageExpanded(pkg.id)),
-                    icons::icon(icons::FOLDER_SVG, 14.0, theme_cfg.primary),
                     column![
                         row![
                             text(font, pkg.name.clone())
@@ -207,20 +205,10 @@ pub fn view<'a>(
                         ]
                     ]
                     .spacing(3)
-                    .width(Length::Fixed(180.0)),
+                    .width(Length::Fixed(170.0)),
+                    Space::new().width(Length::Fixed(64.0)),
                     row![
-                        button(icons::icon(icons::PLAY_SVG, 13.0, theme_cfg.success))
-                            .padding([4, 6])
-                            .style(styles::ghost_button(theme_cfg, false))
-                            .on_press(Message::StartPackage(pkg.id)),
-                        button(icons::icon(
-                            icons::PAUSE_SVG,
-                            13.0,
-                            theme_cfg.warning_color()
-                        ))
-                        .padding([4, 6])
-                        .style(styles::ghost_button(theme_cfg, false))
-                        .on_press(Message::PausePackage(pkg.id)),
+                        pkg_primary_action,
                         button(icons::icon(icons::TRASH_SVG, 13.0, theme_cfg.danger))
                             .padding([4, 6])
                             .style(styles::ghost_button(theme_cfg, false))
@@ -245,12 +233,7 @@ pub fn view<'a>(
         let mut pkg_block = column![pkg_header].spacing(3);
         if pkg.expanded {
             for item in matching_items {
-                pkg_block = pkg_block.push(render_item_row(
-                    theme_cfg,
-                    font,
-                    item,
-                    selected_id == Some(item.id),
-                ));
+                pkg_block = pkg_block.push(render_item_row(theme_cfg, font, item));
             }
         }
         list_col = list_col.push(pkg_block);
@@ -284,7 +267,7 @@ pub fn view<'a>(
         .boxed()
     };
 
-    let mut page = column![
+    let page = column![
         container(toolbar).padding([0, 12]).width(Length::Fill),
         container(filter_row).padding([0, 12]).width(Length::Fill),
         main_list,
@@ -298,23 +281,6 @@ pub fn view<'a>(
     })
     .width(Length::Fill)
     .height(Length::Fill);
-
-    if inspector_open {
-        let selected_item = selected_id.and_then(|id| {
-            packages
-                .iter()
-                .flat_map(|p| p.items.iter())
-                .find(|i| i.id == id)
-        });
-        page = page.push(border_vert(1.0, theme_cfg.border));
-        page = page.push(render_inspector(
-            theme_cfg,
-            font,
-            selected_item,
-            inspector_checksum_algo,
-            inspector_checksum_input,
-        ));
-    }
 
     page.boxed()
 }
@@ -333,7 +299,6 @@ fn render_item_row<'a>(
     theme_cfg: &'a ThemeConfig,
     font: font::Font,
     item: &'a DownloadItem,
-    is_selected: bool,
 ) -> Element<'a, Message> {
     let st_color = status_color(theme_cfg, &item.status);
     let prog = item.progress();
@@ -373,8 +338,6 @@ fn render_item_row<'a>(
 
     let row_content = container(
         row![
-            Space::new().width(18),
-            badge(theme_cfg, font, item.status.label(), st_color),
             column![
                 text(font, item.filename.clone())
                     .size(font.px(12.0))
@@ -431,7 +394,7 @@ fn render_item_row<'a>(
     )
     .padding([6, 10])
     .width(Length::Fill)
-    .style(styles::table_row_container(theme_cfg, is_selected));
+    .style(styles::table_row_container(theme_cfg, false));
 
     let is_completed = matches!(
         item.status,
@@ -441,7 +404,6 @@ fn render_item_row<'a>(
         extractor::detect_archive(std::path::Path::new(&item.filename)).is_some();
 
     mouse_area(row_content)
-        .on_press(Message::SelectDownloadItem(item.id))
         .on_right_press(Message::OpenContextMenu(ContextMenuTarget::DownloadItem {
             id: item.id,
             filename: item.filename.clone(),
@@ -453,188 +415,4 @@ fn render_item_row<'a>(
             original_url: item.original_url.clone(),
         }))
         .boxed()
-}
-
-fn render_inspector<'a>(
-    theme_cfg: &'a ThemeConfig,
-    font: font::Font,
-    selected: Option<&'a DownloadItem>,
-    checksum_algo: ChecksumAlgorithm,
-    checksum_input: &'a str,
-) -> Element<'a, Message> {
-    let Some(item) = selected else {
-        return container(
-            text(
-                font,
-                "Select a download item to inspect chunks, verify checksums, or extract.",
-            )
-            .size(font.px(11.5))
-            .color(theme_cfg.text_muted),
-        )
-        .padding([12, 16])
-        .width(Length::Fill)
-        .height(Length::Fixed(150.0))
-        .center_y(Length::Fixed(150.0))
-        .boxed();
-    };
-
-    let chunk_bar: Element<'a, Message> = if item.chunks.is_empty() {
-        text(font, "Chunk map will appear once download starts.")
-            .size(font.px(11.0))
-            .color(theme_cfg.text_muted)
-            .boxed()
-    } else {
-        ChunkProgressBar::new(
-            item.chunks.clone(),
-            theme_cfg.progress_track_color(),
-            theme_cfg.primary,
-            theme_cfg.success,
-        )
-        .into()
-    };
-
-    let cksum_badge = match &item.checksum_status {
-        ChecksumStatus::NotChecked => String::new(),
-        ChecksumStatus::Verifying => "Verifying...".to_string(),
-        ChecksumStatus::Matched => "Checksum Matched".to_string(),
-        ChecksumStatus::Mismatch { actual_hex } => format!("Mismatch ({actual_hex})"),
-        ChecksumStatus::Error(e) => format!("Error: {e}"),
-    };
-
-    let extract_info = match &item.extract_status {
-        ExtractStatus::None => "None".to_string(),
-        ExtractStatus::Pending => "Pending".to_string(),
-        ExtractStatus::Extracting {
-            progress,
-            current_file,
-        } => {
-            format!("{:.0}% ({current_file})", progress * 100.0)
-        }
-        ExtractStatus::Completed {
-            extracted_files, ..
-        } => {
-            format!("Extracted {extracted_files} file(s)")
-        }
-        ExtractStatus::Failed(e) => format!("Failed: {e}"),
-    };
-
-    container(
-        column![
-            row![
-                text(font, format!("Inspector: {}", item.filename))
-                    .size(font.px(12.5))
-                    .color(theme_cfg.text),
-                Space::new().width(10),
-                badge(theme_cfg, font, item.plugin_id.clone(), theme_cfg.accent),
-                Space::new().width(Length::Fill),
-                pick_list(
-                    Some(item.priority),
-                    Priority::ALL.as_slice(),
-                    ToString::to_string,
-                )
-                .on_select({
-                    let id = item.id;
-                    move |p| Message::SetItemPriority(id, p)
-                })
-                .text_size(font.px(11.0))
-                .style(styles::pick_list_style(theme_cfg))
-                .menu_style(styles::menu_style(theme_cfg)),
-                button(
-                    text(font, "Force Start")
-                        .size(font.px(11.0))
-                        .color(theme_cfg.text),
-                )
-                .padding([4, 8])
-                .style(styles::secondary_button(theme_cfg))
-                .on_press(Message::ForceStartItem(item.id)),
-                button(
-                    text(font, "Reset")
-                        .size(font.px(11.0))
-                        .color(theme_cfg.text),
-                )
-                .padding([4, 8])
-                .style(styles::secondary_button(theme_cfg))
-                .on_press(Message::ResetItem(item.id)),
-                button(
-                    text(font, "Extract Now")
-                        .size(font.px(11.0))
-                        .color(theme_cfg.text),
-                )
-                .padding([4, 8])
-                .style(styles::secondary_button(theme_cfg))
-                .on_press(Message::ExtractItem(item.id)),
-                button(
-                    text(font, "Open File")
-                        .size(font.px(11.0))
-                        .color(theme_cfg.text),
-                )
-                .padding([4, 8])
-                .style(styles::secondary_button(theme_cfg))
-                .on_press(Message::OpenItemFile(item.dest_path())),
-                button(
-                    text(font, "Delete File")
-                        .size(font.px(11.0))
-                        .color(theme_cfg.danger),
-                )
-                .padding([4, 8])
-                .style(styles::danger_button(theme_cfg))
-                .on_press(Message::RemoveItem(item.id, true)),
-            ]
-            .spacing(6)
-            .align_y(Alignment::Center),
-            row![
-                text(font, format!("URL: {}", item.original_url))
-                    .size(font.px(11.0))
-                    .color(theme_cfg.text_muted)
-                    .width(Length::FillPortion(2)),
-                text(font, format!("Extract: {extract_info}"))
-                    .size(font.px(11.0))
-                    .color(theme_cfg.text_muted)
-                    .width(Length::FillPortion(1)),
-            ]
-            .spacing(12),
-            column![
-                text(font, format!("Segments ({} chunks)", item.chunks.len()))
-                    .size(font.px(11.0))
-                    .color(theme_cfg.text_muted),
-                chunk_bar,
-            ]
-            .spacing(4),
-            row![
-                pick_list(
-                    Some(checksum_algo),
-                    ChecksumAlgorithm::ALL.as_slice(),
-                    ToString::to_string,
-                )
-                .on_select(Message::InspectorChecksumAlgoChanged)
-                .text_size(font.px(11.0))
-                .style(styles::pick_list_style(theme_cfg))
-                .menu_style(styles::menu_style(theme_cfg)),
-                text_input("Paste expected checksum hex...", checksum_input)
-                    .on_input(Message::InspectorChecksumInputChanged)
-                    .padding([4, 8])
-                    .size(font.px(11.5))
-                    .width(Length::Fixed(340.0))
-                    .style(styles::search_input_style(theme_cfg)),
-                button(
-                    text(font, "Verify")
-                        .size(font.px(11.0))
-                        .color(theme_cfg.text),
-                )
-                .padding([4, 8])
-                .style(styles::secondary_button(theme_cfg))
-                .on_press(Message::InspectorVerifyChecksum),
-                text(font, cksum_badge)
-                    .size(font.px(11.0))
-                    .color(theme_cfg.primary),
-            ]
-            .spacing(8)
-            .align_y(Alignment::Center),
-        ]
-        .spacing(8),
-    )
-    .padding([10, 14])
-    .width(Length::Fill)
-    .style(styles::card_container(theme_cfg))
-    .boxed()
 }

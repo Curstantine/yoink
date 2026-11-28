@@ -23,29 +23,35 @@ pub fn view<'a>(
     );
 
     let path_str = ctx.cfg.default_download_dir.to_string_lossy().into_owned();
-    let download_dir_control = row![
-        text_input("Download directory path...", path_str)
-            .on_input(Message::SetDefaultDownloadDirText)
-            .padding(INPUT_PADDING)
-            .size(font.px(12.0))
-            .width(Length::Fixed(SETTING_DROPDOWN_WIDTH))
-            .style(styles::search_input_style(theme_cfg)),
-        button(
-            row![
-                icons::icon(icons::FOLDER_SVG, 13.0, theme_cfg.text),
-                Space::new().width(SPACE_MD),
-                text(font, "Browse...")
+    let is_empty_path = path_str.trim().is_empty();
+    let display_path = if is_empty_path {
+        "Select download folder...".to_string()
+    } else {
+        path_str
+    };
+    let download_dir_control = button(
+        row![
+            container(
+                text(font, display_path)
                     .size(font.px(12.0))
-                    .color(theme_cfg.text),
-            ]
-            .align_y(Alignment::Center),
-        )
-        .padding(BUTTON_PADDING_MD)
-        .style(styles::ghost_button(theme_cfg, false))
-        .on_press(Message::PickDefaultDownloadDir),
-    ]
-    .spacing(SPACE_SM)
-    .align_y(Alignment::Center);
+                    .color(if is_empty_path {
+                        theme_cfg.text_muted
+                    } else {
+                        theme_cfg.text
+                    })
+                    .wrapping(iced::widget::text::Wrapping::None),
+            )
+            .width(Length::Fill)
+            .clip(true),
+            icons::icon(icons::FOLDER_SVG, 12.0, theme_cfg.text_muted),
+        ]
+        .spacing(SPACE_SM)
+        .align_y(Alignment::Center),
+    )
+    .padding(INPUT_PADDING)
+    .width(Length::Fixed(SETTING_DROPDOWN_WIDTH))
+    .style(styles::readonly_input_button_style(theme_cfg))
+    .on_press(Message::PickDefaultDownloadDir);
 
     let conflict_selector = pick_list(
         Some(ctx.cfg.conflict_policy),

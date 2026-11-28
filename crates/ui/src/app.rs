@@ -11,8 +11,8 @@ use iced::futures::SinkExt;
 use iced::widget::{column, container, stack, Space, Widget};
 use iced::{Element, Subscription, Task, Theme};
 use model::{
-    AfterAllAction, ChecksumAlgorithm, DownloadItem, DownloadPackage, GrabbedLink,
-    GrabbedPackage, HistoryEntry, LinkStatus, LogEntry, LogLevel,
+    AfterAllAction, DownloadItem, DownloadPackage, GrabbedLink, GrabbedPackage, HistoryEntry,
+    LinkStatus, LogEntry, LogLevel,
 };
 use plugin::{extract_urls_from_text, host_from_url, merge_plugin_setting, PluginManager, PluginSnapshot};
 use theme::ThemeManager;
@@ -53,9 +53,6 @@ pub struct App {
 
     // Downloads view state
     downloads_search: String,
-    selected_download_id: Option<Uuid>,
-    inspector_checksum_algo: ChecksumAlgorithm,
-    inspector_checksum_input: String,
 
     // LinkGrabber view state
     grabber_quick_url: String,
@@ -128,9 +125,6 @@ impl App {
             tray,
             font_families: Vec::new(),
             downloads_search: String::new(),
-            selected_download_id: None,
-            inspector_checksum_algo: ChecksumAlgorithm::Sha256,
-            inspector_checksum_input: String::new(),
             grabber_quick_url: String::new(),
             grabber_selection_anchor: None,
             modifiers: iced::keyboard::Modifiers::empty(),
@@ -691,15 +685,6 @@ impl App {
                 self.state.save();
                 Task::none()
             }
-            Message::ToggleInspector => {
-                self.state.inspector_open = !self.state.inspector_open;
-                self.state.save();
-                Task::none()
-            }
-            Message::SelectDownloadItem(id) => {
-                self.selected_download_id = Some(id);
-                Task::none()
-            }
             Message::StartAll => {
                 self.engine.send(EngineCommand::StartAll);
                 Task::none()
@@ -732,15 +717,7 @@ impl App {
                 self.engine.send(EngineCommand::ResetItem(id));
                 Task::none()
             }
-            Message::SetItemPriority(id, p) => {
-                self.engine
-                    .send(EngineCommand::SetItemPriority { id, priority: p });
-                Task::none()
-            }
             Message::RemoveItem(id, delete_files) => {
-                if self.selected_download_id == Some(id) {
-                    self.selected_download_id = None;
-                }
                 self.engine
                     .send(EngineCommand::RemoveItem { id, delete_files });
                 Task::none()
@@ -772,24 +749,6 @@ impl App {
             }
             Message::RevealItemInFolder(p) => {
                 let _ = path::reveal_in_file_manager(&p);
-                Task::none()
-            }
-            Message::InspectorChecksumAlgoChanged(algo) => {
-                self.inspector_checksum_algo = algo;
-                Task::none()
-            }
-            Message::InspectorChecksumInputChanged(s) => {
-                self.inspector_checksum_input = s;
-                Task::none()
-            }
-            Message::InspectorVerifyChecksum => {
-                if let Some(id) = self.selected_download_id {
-                    self.engine.send(EngineCommand::VerifyChecksum {
-                        id,
-                        algorithm: self.inspector_checksum_algo,
-                        expected_hex: self.inspector_checksum_input.clone(),
-                    });
-                }
                 Task::none()
             }
 
@@ -885,11 +844,6 @@ impl App {
                     self.config.default_download_dir = d;
                     self.save_and_sync_config();
                 }
-                Task::none()
-            }
-            Message::SetDefaultDownloadDirText(path_str) => {
-                self.config.default_download_dir = PathBuf::from(path_str);
-                self.save_and_sync_config();
                 Task::none()
             }
             Message::ToggleCreatePackageSubfolder(v) => {
@@ -1201,10 +1155,6 @@ impl App {
                 &self.packages,
                 &self.downloads_search,
                 self.state.download_filter,
-                self.selected_download_id,
-                self.state.inspector_open,
-                self.inspector_checksum_algo,
-                &self.inspector_checksum_input,
             ),
             ViewTab::LinkGrabber => linkgrabber::view(
                 theme_cfg,

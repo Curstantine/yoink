@@ -400,6 +400,29 @@ pub fn search_input_style(
     }
 }
 
+pub fn readonly_input_button_style(
+    cfg: &ThemeConfig,
+) -> impl Fn(&Theme, button::Status) -> button::Style + '_ {
+    move |_theme, status| {
+        let border_color = match status {
+            button::Status::Pressed => cfg.primary,
+            button::Status::Hovered => cfg.accent,
+            _ => cfg.border,
+        };
+
+        button::Style {
+            background: Some(Background::Color(cfg.surface)),
+            text_color: cfg.text,
+            border: Border {
+                color: border_color,
+                width: 1.0,
+                radius: cfg.border_radius.sm,
+            },
+            ..button::Style::default()
+        }
+    }
+}
+
 pub fn pick_list_style(
     cfg: &ThemeConfig,
 ) -> impl Fn(&Theme, pick_list::Status) -> pick_list::Style + '_ {

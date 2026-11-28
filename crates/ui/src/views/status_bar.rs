@@ -44,7 +44,7 @@ pub fn view<'a>(
         }
     }
 
-    let mut left = row![
+    let left = row![
         text(
             font,
             format!("Active: {active}  •  Queued: {queued}  •  Done: {completed}")
@@ -56,17 +56,25 @@ pub fn view<'a>(
     .spacing(10)
     .align_y(Alignment::Center);
 
+    let speed_label = if speed_limit_enabled && speed_limit_kbps > 0 {
+        format!("Limit: {speed_limit_kbps} KB/s")
+    } else {
+        "Unlimited".to_string()
+    };
+
+    let mut right = row![].spacing(8).align_y(Alignment::Center);
+
     if is_checking_links || extracting {
         let label = if extracting {
             "Extracting archive..."
         } else {
             "Checking links..."
         };
-        left = left.push(
+        right = right.push(
             row![
                 Spinner::new(icons::svg_handle(icons::REFRESH_SVG))
                     .size(11.0)
-                    .color(theme_cfg.primary),
+                    .color(theme_cfg.text_muted),
                 text(font, label)
                     .size(font.px(11.0))
                     .color(theme_cfg.text_muted),
@@ -77,14 +85,8 @@ pub fn view<'a>(
         );
     }
 
-    let speed_label = if speed_limit_enabled && speed_limit_kbps > 0 {
-        format!("Limit: {speed_limit_kbps} KB/s")
-    } else {
-        "Unlimited".to_string()
-    };
-
-    let right = row![
-        chip_with_icon(
+    right = right
+        .push(chip_with_icon(
             theme_cfg,
             font,
             icons::CLIPBOARD_SVG,
@@ -95,30 +97,33 @@ pub fn view<'a>(
             },
             clipboard_monitor,
             Message::ToggleClipboardMonitor(!clipboard_monitor),
-        ),
-        chip_with_icon(
+        ))
+        .push(chip_with_icon(
             theme_cfg,
             font,
             icons::SHIELD_SVG,
             speed_label,
             speed_limit_enabled,
             Message::ToggleSpeedLimit(!speed_limit_enabled),
-        ),
-        SpeedSparkline::new(
-            speed_history.to_vec(),
-            theme_cfg.progress_fill_color(),
-            theme_cfg.progress_track_color(),
-        ),
-        text(font, format_speed(total_speed))
-            .size(font.px(11.5))
-            .color(if total_speed > 0 {
-                theme_cfg.primary
-            } else {
-                theme_cfg.text_muted
-            }),
-    ]
-    .spacing(8)
-    .align_y(Alignment::Center);
+        ))
+        .push(
+            SpeedSparkline::new(
+                speed_history.to_vec(),
+                theme_cfg.progress_fill_color(),
+                theme_cfg.progress_track_color(),
+            )
+            .into(),
+        )
+        .push(
+            text(font, format_speed(total_speed))
+                .size(font.px(11.5))
+                .color(if total_speed > 0 {
+                    theme_cfg.primary
+                } else {
+                    theme_cfg.text_muted
+                })
+                .boxed(),
+        );
 
     container(
         row![left, Space::new().width(Length::Fill), right]

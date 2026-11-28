@@ -50,6 +50,8 @@ pub enum Message {
     GrabberPackageDirPicked(Uuid, Option<PathBuf>),
     GrabberRemoveLink(Uuid, Uuid),
     GrabberRemovePackage(Uuid),
+    GrabberClearAll,
+    GrabberDownloadAll,
     GrabberImportFile,
     GrabberImportFilePicked(Option<PathBuf>),
     GrabberExportFile,

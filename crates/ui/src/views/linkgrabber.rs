@@ -75,6 +75,38 @@ pub fn view<'a>(
     .spacing(8)
     .align_y(Alignment::Center);
 
+    let action_bar = row![
+        Space::new().width(Length::Fill),
+        button(
+            row![
+                icons::icon(icons::TRASH_SVG, 13.0, theme_cfg.text),
+                text(font, "Clear All")
+                    .size(font.px(11.5))
+                    .color(theme_cfg.text),
+            ]
+            .spacing(5)
+            .align_y(Alignment::Center),
+        )
+        .padding([4, 8])
+        .style(styles::secondary_button(theme_cfg))
+        .on_press(Message::GrabberClearAll),
+        button(
+            row![
+                icons::icon(icons::DOWNLOAD_SVG, 13.0, theme_cfg.background),
+                text(font, "Download All")
+                    .size(font.px(11.5))
+                    .color(theme_cfg.background),
+            ]
+            .spacing(5)
+            .align_y(Alignment::Center),
+        )
+        .padding([4, 8])
+        .style(styles::primary_button(theme_cfg))
+        .on_press(Message::GrabberDownloadAll),
+    ]
+    .spacing(8)
+    .align_y(Alignment::Center);
+
     let list: Element<'a, Message> = if packages.is_empty() {
         container(empty_state(
             theme_cfg,
@@ -290,6 +322,7 @@ pub fn view<'a>(
 
     column![
         container(top_bar).padding([0, 12]).width(Length::Fill),
+        container(action_bar).padding([0, 12]).width(Length::Fill),
         list,
     ]
     .spacing(8)

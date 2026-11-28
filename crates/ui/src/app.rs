@@ -623,6 +623,23 @@ impl App {
                 self.grabbed_packages.retain(|p| p.id != pid);
                 Task::none()
             }
+            Message::GrabberClearAll => {
+                self.grabbed_packages.clear();
+                self.grabber_selection_anchor = None;
+                Task::none()
+            }
+            Message::GrabberDownloadAll => {
+                if !self.grabbed_packages.is_empty() {
+                    let pkgs = std::mem::take(&mut self.grabbed_packages);
+                    self.grabber_selection_anchor = None;
+                    for gp in pkgs {
+                        self.enqueue_grabbed_package(gp, false);
+                    }
+                    self.state.active_tab = ViewTab::Downloads;
+                    self.state.save();
+                }
+                Task::none()
+            }
             Message::GrabberImportFile => Task::perform(
                 async {
                     rfd::AsyncFileDialog::new()

@@ -23,9 +23,11 @@ use uuid::Uuid;
 
 use crate::message::Message;
 use crate::tray::TrayController;
+#[cfg(target_os = "windows")]
+use crate::views::titlebar::TITLEBAR_HEIGHT;
 use crate::views::{
     downloads, linkgrabber, settings, status_bar,
-    titlebar::{resize_handles_overlay, TitlebarView, TITLEBAR_HEIGHT},
+    titlebar::{resize_handles_overlay, TitlebarView},
 };
 
 pub struct App {

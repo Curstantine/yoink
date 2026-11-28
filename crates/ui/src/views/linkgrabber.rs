@@ -212,7 +212,6 @@ pub fn view<'a>(
 
                     let row_container = container(
                         row![
-                            Space::new().width(16),
                             status_dot,
                             text(font, label_text)
                                 .size(font.px(12.0))

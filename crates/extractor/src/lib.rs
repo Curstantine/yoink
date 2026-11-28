@@ -231,7 +231,7 @@ fn extract_zip<F: FnMut(f32, &str)>(
     for i in 0..archive.len() {
         let needs_decrypt = match archive.by_index(i) {
             Ok(mut entry) => {
-                let name = entry.name().to_string();
+                let name = entry.name()?.into_owned();
                 let rel = validate_safe_rel_path(Path::new(&name))?;
                 let dest = output_dir.join(&rel);
                 if entry.is_dir() {
@@ -261,7 +261,7 @@ fn extract_zip<F: FnMut(f32, &str)>(
                 let mut arch2 = zip::ZipArchive::new(file2)?;
                 let res = arch2.by_index_decrypt(i, pw.as_bytes());
                 if let Ok(mut f) = res {
-                    let raw_name = f.name().to_string();
+                    let raw_name = f.name()?.into_owned();
                     let is_dir = f.is_dir();
                     let rel = validate_safe_rel_path(Path::new(&raw_name))?;
                     let dest = output_dir.join(&rel);

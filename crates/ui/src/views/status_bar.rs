@@ -8,6 +8,7 @@ use theme::ThemeConfig;
 
 pub const STATUS_BAR_HEIGHT: f32 = 28.0;
 
+#[allow(clippy::too_many_arguments)]
 pub fn view<'a>(
     theme_cfg: &'a ThemeConfig,
     font: impl Into<font::Font>,

@@ -70,8 +70,8 @@ fn percent_decode(input: &str) -> String {
 
 pub fn filename_from_url(url_str: &str) -> String {
     if let Ok(parsed) = Url::parse(url_str) {
-        if let Some(segments) = parsed.path_segments() {
-            if let Some(last) = segments.filter(|s| !s.is_empty()).next_back() {
+        if let Some(mut segments) = parsed.path_segments() {
+            if let Some(last) = segments.rfind(|s| !s.is_empty()) {
                 let decoded = percent_decode(last);
                 return sanitize_filename(&decoded);
             }

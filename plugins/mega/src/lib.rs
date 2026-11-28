@@ -4,7 +4,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use aes::cipher::{block_padding::NoPadding, BlockDecrypt, BlockDecryptMut, KeyInit, KeyIvInit};
+use aes::cipher::{
+    block_padding::NoPadding, BlockCipherDecrypt, BlockModeDecrypt, KeyInit, KeyIvInit,
+};
 use aes::Aes128;
 use async_trait::async_trait;
 use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig};
@@ -232,15 +234,14 @@ pub fn unfold_file_key(raw: &[u8]) -> Result<([u8; 16], [u8; 8]), PluginError> {
 }
 
 fn decrypt_ecb_blocks(key: &[u8; 16], data: &mut [u8]) -> Result<(), PluginError> {
-    if data.is_empty() || data.len() % 16 != 0 {
+    if data.is_empty() || !data.len().is_multiple_of(16) {
         return Err(PluginError::Crypto(
             "Mega node key length is not a multiple of 16".to_string(),
         ));
     }
     let cipher = Aes128::new(key.into());
-    for chunk in data.chunks_exact_mut(16) {
-        let block = aes::cipher::generic_array::GenericArray::from_mut_slice(chunk);
-        cipher.decrypt_block(block);
+    for chunk in data.as_chunks_mut::<16>().0 {
+        cipher.decrypt_block(chunk.into());
     }
     Ok(())
 }
@@ -255,7 +256,7 @@ pub fn decrypt_attributes(at_b64: &str, aes_key: &[u8; 16]) -> Result<String, Pl
     let iv = [0u8; 16];
     let decryptor = cbc::Decryptor::<Aes128>::new(aes_key.into(), &iv.into());
     let plain = decryptor
-        .decrypt_padded_mut::<NoPadding>(&mut encrypted)
+        .decrypt_padded::<NoPadding>(&mut encrypted)
         .map_err(|e| PluginError::Crypto(format!("Attribute CBC decrypt failed: {e}")))?;
 
     let trimmed = match plain.iter().position(|&b| b == 0) {
@@ -304,8 +305,9 @@ pub fn parse_folder_nodes(
         let k_field = node.get("k").and_then(Value::as_str).unwrap_or("");
         let a_field = node.get("a").and_then(Value::as_str);
 
-        let mut chosen: Option<(String, Option<([u8; 16], [u8; 8])>)> = None;
-        let mut fallback: Option<(String, Option<([u8; 16], [u8; 8])>)> = None;
+        type KeyCandidate = (String, Option<([u8; 16], [u8; 8])>);
+        let mut chosen: Option<KeyCandidate> = None;
+        let mut fallback: Option<KeyCandidate> = None;
 
         for part in k_field.split('/') {
             let Some(encrypted_key_b64) = part.split(':').nth(1) else {
@@ -844,26 +846,27 @@ impl SitePlugin for MegaPlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use aes::cipher::{BlockEncrypt, BlockEncryptMut, StreamCipher as AesStreamCipher};
+    use aes::cipher::{
+        BlockCipherEncrypt, BlockModeEncrypt, StreamCipher as AesStreamCipher,
+    };
     use ctr::Ctr64BE;
 
     fn encrypt_attr(name: &str, key: &[u8; 16]) -> String {
         let payload = format!(r#"MEGA{{"n":"{name}"}}"#);
-        let padded_len = ((payload.len() + 15) / 16) * 16;
+        let padded_len = payload.len().div_ceil(16) * 16;
         let mut buf = vec![0u8; padded_len.max(16)];
         buf[..payload.len()].copy_from_slice(payload.as_bytes());
         let iv = [0u8; 16];
         let enc = cbc::Encryptor::<Aes128>::new(key.into(), &iv.into());
-        let ct = enc.encrypt_padded_mut::<NoPadding>(&mut buf, padded_len).unwrap();
+        let ct = enc.encrypt_padded::<NoPadding>(&mut buf, padded_len).unwrap();
         MEGA_B64.encode(ct)
     }
 
     fn encrypt_node_key(plain: &[u8], master_key: &[u8; 16]) -> String {
         let mut buf = plain.to_vec();
         let cipher = Aes128::new(master_key.into());
-        for chunk in buf.chunks_exact_mut(16) {
-            let block = aes::cipher::generic_array::GenericArray::from_mut_slice(chunk);
-            cipher.encrypt_block(block);
+        for chunk in buf.as_chunks_mut::<16>().0 {
+            cipher.encrypt_block(chunk.into());
         }
         format!("owner:{}", MEGA_B64.encode(buf))
     }

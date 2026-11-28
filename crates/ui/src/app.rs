@@ -358,19 +358,23 @@ impl App {
             Message::WindowOpened(id) => {
                 self.main_window_id = Some(id);
                 self.is_window_focused = true;
-                let mut tasks = Vec::new();
                 #[cfg(target_os = "windows")]
-                tasks.push(crate::window_decorations::sync_titlebar_theme(
-                    Some(id),
-                    &self.theme_manager.current_config,
-                ));
-                #[cfg(target_os = "windows")]
-                tasks.push(crate::window_decorations::snap_layouts::install_hook(
-                    id,
-                    self.config.custom_titlebar,
-                    TITLEBAR_HEIGHT,
-                ));
-                tasks.push(iced::window::is_maximized(id).map(Message::WindowMaximizedChanged));
+                let tasks = vec![
+                    crate::window_decorations::sync_titlebar_theme(
+                        Some(id),
+                        &self.theme_manager.current_config,
+                    ),
+                    crate::window_decorations::snap_layouts::install_hook(
+                        id,
+                        self.config.custom_titlebar,
+                        TITLEBAR_HEIGHT,
+                    ),
+                    iced::window::is_maximized(id).map(Message::WindowMaximizedChanged),
+                ];
+                #[cfg(not(target_os = "windows"))]
+                let tasks = vec![
+                    iced::window::is_maximized(id).map(Message::WindowMaximizedChanged),
+                ];
                 Task::batch(tasks)
             }
             Message::WindowClosed(id) => {

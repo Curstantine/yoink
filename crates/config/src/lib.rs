@@ -298,11 +298,13 @@ mod tests {
 
     #[test]
     fn test_config_roundtrip() {
-        let mut cfg = AppConfig::default();
-        cfg.max_concurrent_downloads = 5;
-        cfg.speed_limit_enabled = true;
-        cfg.speed_limit_kbps = 4096;
-        cfg.theme_name = "Nord".to_string();
+        let cfg = AppConfig {
+            max_concurrent_downloads: 5,
+            speed_limit_enabled: true,
+            speed_limit_kbps: 4096,
+            theme_name: "Nord".to_string(),
+            ..Default::default()
+        };
 
         let tmp = std::env::temp_dir().join(format!("yoink_cfg_test_{}.toml", std::process::id()));
         cfg.save_to_path(&tmp);
@@ -313,9 +315,11 @@ mod tests {
 
     #[test]
     fn test_state_roundtrip() {
-        let mut st = AppState::default();
-        st.active_tab = ViewTab::LinkGrabber;
-        st.window_width = 1400.0;
+        let st = AppState {
+            active_tab: ViewTab::LinkGrabber,
+            window_width: 1400.0,
+            ..Default::default()
+        };
         let tmp = std::env::temp_dir().join(format!("yoink_st_test_{}.toml", std::process::id()));
         st.save_to_path(&tmp);
         let loaded = AppState::load_from_path(&tmp);

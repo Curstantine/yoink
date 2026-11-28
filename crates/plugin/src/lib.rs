@@ -81,7 +81,7 @@ impl SitePlugin for CustomTomlPlugin {
             .ok()
             .and_then(|u| {
                 u.path_segments()
-                    .and_then(|s| s.filter(|p| !p.is_empty()).next_back())
+                    .and_then(|mut s| s.rfind(|p| !p.is_empty()))
                     .map(sanitize_filename)
             });
         Ok(LinkCheckResult {
@@ -113,7 +113,7 @@ impl SitePlugin for CustomTomlPlugin {
             .ok()
             .and_then(|u| {
                 u.path_segments()
-                    .and_then(|s| s.filter(|p| !p.is_empty()).next_back())
+                    .and_then(|mut s| s.rfind(|p| !p.is_empty()))
                     .map(sanitize_filename)
             })
             .unwrap_or_else(|| "download.bin".to_string());
@@ -186,7 +186,7 @@ impl PluginManager {
         ];
 
         Self::load_custom_rules_from_dir(path::user_plugins_dir(), &mut list);
-        list.sort_by(|a, b| b.plugin.priority().cmp(&a.plugin.priority()));
+        list.sort_by_key(|a| std::cmp::Reverse(a.plugin.priority()));
 
         Self {
             plugins: Arc::new(RwLock::new(list)),

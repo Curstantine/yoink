@@ -102,6 +102,7 @@ pub fn build_chunks(total_bytes: u64, max_chunks: u32, supports_resume: bool) ->
     chunks
 }
 
+#[allow(clippy::too_many_arguments)]
 pub async fn run_download_item(
     mut item: DownloadItem,
     package_password: Option<String>,

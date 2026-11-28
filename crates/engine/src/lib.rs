@@ -68,6 +68,7 @@ pub enum EngineCommand {
 }
 
 #[derive(Debug, Clone)]
+#[allow(clippy::large_enum_variant)]
 pub enum EngineEvent {
     Snapshot(Vec<DownloadPackage>),
     ItemUpdated(DownloadItem),

@@ -23,6 +23,7 @@ fn view_tab_icon_svg(tab: ViewTab) -> &'static str {
 }
 
 impl TitlebarView {
+    #[allow(clippy::too_many_arguments)]
     pub fn view<'a>(
         theme_cfg: &'a ThemeConfig,
         font: impl Into<font::Font>,

@@ -1,8 +1,8 @@
-use iced::widget::{column, container, pick_list, row, text_input, toggler, Space, Widget};
+use iced::widget::{column, container, pick_list, row, text_input, toggler, Widget};
 use iced::{Alignment, Element, Length};
 
 use crate::message::Message;
-use component::{self, badge, button, icons, styles, text};
+use component::{self, button, styles, text};
 use theme::ThemeConfig;
 use yoink_plugin_sdk::{SettingKind, SettingValue};
 
@@ -20,7 +20,7 @@ pub fn view<'a>(
         Some("Built-in hoster plugins and custom TOML rules from the plugins directory"),
     );
 
-    let mut probe_bar = column![row![
+    let mut probe_col = column![row![
         text_input(
             "Test any URL against enabled plugins...",
             ctx.plugin_test_url
@@ -33,19 +33,19 @@ pub fn view<'a>(
         .style(styles::search_input_style(theme_cfg)),
         button(
             text(font, "Test URL")
-                .size(font.px(12.0))
+                .size(font.px(11.5))
                 .color(theme_cfg.background),
         )
-        .padding(BUTTON_PADDING_MD)
+        .padding(BUTTON_PADDING_SM)
         .style(styles::primary_button(theme_cfg))
         .on_press(Message::PluginTestProbe),
     ]
-    .spacing(SPACE_SM)
+    .spacing(8)
     .align_y(Alignment::Center)]
-    .spacing(SPACE_MD);
+    .spacing(SECTION_SPACING);
 
     if let Some(res) = ctx.plugin_test_result {
-        probe_bar = probe_bar.push(
+        probe_col = probe_col.push(
             text(font, res)
                 .size(font.px(11.5))
                 .color(theme_cfg.primary)
@@ -53,46 +53,21 @@ pub fn view<'a>(
         );
     }
 
-    let mut cards = column![].spacing(10);
+    let mut page = column![header, probe_col]
+        .spacing(PAGE_SPACING)
+        .width(Length::Fill);
+
     for snap in ctx.plugin_snapshots {
         let plugin_id = snap.meta.id.clone();
         let entry_cfg = ctx.cfg.plugins.get(&plugin_id);
 
-        let mut domain_row = row![].spacing(4);
-        for d in &snap.meta.domains {
-            domain_row = domain_row.push(badge(theme_cfg, font, d.clone(), theme_cfg.accent));
-        }
-
-        let mut card_col = column![row![
-            icons::icon(icons::PLUG_SVG, 15.0, theme_cfg.primary),
-            column![
-                row![
-                    text(font, snap.meta.name.clone())
-                        .size(font.px(13.0))
-                        .color(theme_cfg.text),
-                    Space::new().width(6),
-                    badge(
-                        theme_cfg,
-                        font,
-                        format!("v{}", snap.meta.version),
-                        theme_cfg.text_muted,
-                    ),
-                    if snap.meta.supports_folders {
-                        badge(theme_cfg, font, "Folders", theme_cfg.success)
-                    } else {
-                        Space::new().width(0).boxed()
-                    },
-                ]
-                .spacing(4)
-                .align_y(Alignment::Center),
+        let header_row = row![
+            container(
                 text(font, snap.meta.description.clone())
-                    .size(font.px(11.0))
+                    .size(font.px(12.0))
                     .color(theme_cfg.text_muted),
-            ]
-            .spacing(3)
+            )
             .width(Length::Fill),
-            domain_row,
-            Space::new().width(8),
             toggler(snap.enabled)
                 .on_toggle({
                     let pid = plugin_id.clone();
@@ -101,10 +76,11 @@ pub fn view<'a>(
                 .size(TOGGLER_SIZE)
                 .style(styles::toggler_style(theme_cfg)),
         ]
-        .spacing(8)
+        .spacing(SPACE_LG)
         .align_y(Alignment::Center)
-        .boxed(),]
-        .spacing(10);
+        .boxed();
+
+        let mut card_col = column![header_row].spacing(SECTION_SPACING);
 
         for opt in &snap.settings_schema {
             let current_val = entry_cfg
@@ -201,39 +177,22 @@ pub fn view<'a>(
                 }
             };
 
-            card_col = card_col.push(
-                row![
-                    column![
-                        text(font, opt.label.clone())
-                            .size(font.px(11.5))
-                            .color(theme_cfg.text),
-                        if let Some(ref desc) = opt.description {
-                            text(font, desc.clone())
-                                .size(font.px(10.5))
-                                .color(theme_cfg.text_muted)
-                                .boxed()
-                        } else {
-                            Space::new().height(0).boxed()
-                        }
-                    ]
-                    .spacing(2)
-                    .width(Length::Fill),
-                    control,
-                ]
-                .align_y(Alignment::Center)
-                .boxed(),
-            );
+            card_col = card_col.push(component::settings_row(
+                theme_cfg,
+                font,
+                opt.label.clone(),
+                opt.description.clone().unwrap_or_default(),
+                control,
+            ));
         }
 
-        cards = cards.push(
-            container(card_col)
-                .padding(14)
-                .width(Length::Fill)
-                .style(styles::card_container(theme_cfg)),
-        );
+        page = page.push(component::settings_card(
+            theme_cfg,
+            font,
+            snap.meta.name.clone(),
+            card_col.boxed(),
+        ));
     }
 
-    column![header, probe_bar, cards]
-        .spacing(PAGE_SPACING)
-        .boxed()
+    page.boxed()
 }

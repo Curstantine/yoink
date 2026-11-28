@@ -87,15 +87,6 @@ pub fn view<'a>(
         .padding(EMPTY_STATE_PADDING)
         .width(Length::Fill)
         .align_x(Alignment::Center)
-        .style(move |_theme| container::Style {
-            background: Some(iced::Background::Color(theme_cfg.surface)),
-            border: Border {
-                radius: theme_cfg.border_radius.sm,
-                color: theme_cfg.border,
-                width: 1.0,
-            },
-            ..Default::default()
-        })
         .boxed()
     } else {
         let mut col = column![].spacing(CHIP_ROW_SPACING);
@@ -173,15 +164,6 @@ pub fn view<'a>(
         .padding(EMPTY_STATE_PADDING)
         .width(Length::Fill)
         .align_x(Alignment::Center)
-        .style(move |_theme| container::Style {
-            background: Some(iced::Background::Color(theme_cfg.surface)),
-            border: Border {
-                radius: theme_cfg.border_radius.sm,
-                color: theme_cfg.border,
-                width: 1.0,
-            },
-            ..Default::default()
-        })
         .boxed()
     } else {
         let mut col = column![].spacing(CHIP_ROW_SPACING);

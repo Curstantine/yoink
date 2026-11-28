@@ -17,21 +17,18 @@ pub enum ViewTab {
     #[default]
     Downloads,
     LinkGrabber,
-    Plugins,
     Settings,
 }
 
 impl ViewTab {
-    pub const NAV_TABS: [ViewTab; 3] = [
+    pub const NAV_TABS: [ViewTab; 2] = [
         ViewTab::Downloads,
         ViewTab::LinkGrabber,
-        ViewTab::Plugins,
     ];
 
-    pub const ALL: [ViewTab; 4] = [
+    pub const ALL: [ViewTab; 3] = [
         ViewTab::Downloads,
         ViewTab::LinkGrabber,
-        ViewTab::Plugins,
         ViewTab::Settings,
     ];
 
@@ -39,7 +36,6 @@ impl ViewTab {
         match self {
             Self::Downloads => "Downloads",
             Self::LinkGrabber => "LinkGrabber",
-            Self::Plugins => "Plugins",
             Self::Settings => "Settings",
         }
     }
@@ -51,14 +47,16 @@ pub enum SettingsTab {
     General,
     Downloads,
     Connection,
+    Plugins,
     Logs,
 }
 
 impl SettingsTab {
-    pub const ALL: [SettingsTab; 4] = [
+    pub const ALL: [SettingsTab; 5] = [
         SettingsTab::General,
         SettingsTab::Downloads,
         SettingsTab::Connection,
+        SettingsTab::Plugins,
         SettingsTab::Logs,
     ];
 
@@ -67,6 +65,7 @@ impl SettingsTab {
             Self::General => "General",
             Self::Downloads => "Downloads",
             Self::Connection => "Connection & Proxy",
+            Self::Plugins => "Plugins",
             Self::Logs => "Logs & History",
         }
     }

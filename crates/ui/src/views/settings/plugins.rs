@@ -1,78 +1,60 @@
-use std::collections::BTreeMap;
-
-use iced::widget::{column, container, pick_list, row, scrollable, text_input, toggler, Space, Widget};
+use iced::widget::{column, container, pick_list, row, text_input, toggler, Space, Widget};
 use iced::{Alignment, Element, Length};
 
 use crate::message::Message;
-use component::{badge, button, icons, styles, text};
-use plugin::PluginSnapshot;
+use component::{self, badge, button, icons, styles, text};
 use theme::ThemeConfig;
-use yoink_plugin_sdk::{PluginConfigEntry, SettingKind, SettingValue};
+use yoink_plugin_sdk::{SettingKind, SettingValue};
+
+use super::*;
 
 pub fn view<'a>(
     theme_cfg: &'a ThemeConfig,
-    font: impl Into<font::Font>,
-    plugins: &'a [PluginSnapshot],
-    configs: &'a BTreeMap<String, PluginConfigEntry>,
-    test_url: &'a str,
-    test_result: Option<&'a str>,
+    font: font::Font,
+    ctx: &SettingsContext<'a>,
 ) -> Element<'a, Message> {
-    let font = font.into();
+    let header = component::settings_header(
+        theme_cfg,
+        font,
+        "Site plugins",
+        Some("Built-in hoster plugins and custom TOML rules from the plugins directory"),
+    );
 
-    let header = row![
-        column![
-            text(font, "Site Plugins")
-                .size(font.px(18.0))
-                .color(theme_cfg.text),
-            text(
-                font,
-                "Built-in hoster plugins and custom TOML rules from the plugins directory."
+    let probe_bar = column![
+        row![
+            text_input("Test any URL against enabled plugins...", ctx.plugin_test_url)
+                .on_input(Message::PluginTestUrlChanged)
+                .on_submit(Message::PluginTestProbe)
+                .padding([6, 10])
+                .size(font.px(12.0))
+                .width(Length::Fill)
+                .style(styles::search_input_style(theme_cfg)),
+            button(
+                text(font, "Test URL")
+                    .size(font.px(11.5))
+                    .color(theme_cfg.background),
             )
-            .size(font.px(11.5))
-            .color(theme_cfg.text_muted),
+            .padding([6, 14])
+            .style(styles::primary_button(theme_cfg))
+            .on_press(Message::PluginTestProbe),
         ]
-        .spacing(3),
-        Space::new().width(Length::Fill),
+        .spacing(8)
+        .align_y(Alignment::Center),
+        if let Some(res) = ctx.plugin_test_result {
+            text(font, res)
+                .size(font.px(11.5))
+                .color(theme_cfg.primary)
+                .boxed()
+        } else {
+            Space::new().height(0).boxed()
+        }
     ]
-    .align_y(Alignment::Center);
-
-    let probe_bar = container(
-        column![
-            row![
-                text_input("Test any URL against enabled plugins...", test_url)
-                    .on_input(Message::PluginTestUrlChanged)
-                    .on_submit(Message::PluginTestProbe)
-                    .padding([6, 10])
-                    .size(font.px(12.0))
-                    .width(Length::Fill)
-                    .style(styles::search_input_style(theme_cfg)),
-                button(
-                    text(font, "Test URL")
-                        .size(font.px(11.5))
-                        .color(theme_cfg.background),
-                )
-                .padding([6, 14])
-                .style(styles::primary_button(theme_cfg))
-                .on_press(Message::PluginTestProbe),
-            ]
-            .spacing(8)
-            .align_y(Alignment::Center),
-            if let Some(res) = test_result {
-                text(font, res).size(font.px(11.5)).color(theme_cfg.primary).boxed()
-            } else {
-                Space::new().height(0).boxed()
-            }
-        ]
-        .spacing(8),
-    )
-    .padding(12)
-    .width(Length::Fill)
-    .style(styles::card_container(theme_cfg));
+    .spacing(8);
 
     let mut cards = column![].spacing(10);
-    for snap in plugins {
+    for snap in ctx.plugin_snapshots {
         let plugin_id = snap.meta.id.clone();
-        let entry_cfg = configs.get(&plugin_id);
+        let entry_cfg = ctx.cfg.plugins.get(&plugin_id);
 
         let mut domain_row = row![].spacing(4);
         for d in &snap.meta.domains {
@@ -88,7 +70,12 @@ pub fn view<'a>(
                             .size(font.px(13.0))
                             .color(theme_cfg.text),
                         Space::new().width(6),
-                        badge(theme_cfg, font, format!("v{}", snap.meta.version), theme_cfg.text_muted),
+                        badge(
+                            theme_cfg,
+                            font,
+                            format!("v{}", snap.meta.version),
+                            theme_cfg.text_muted,
+                        ),
                         if snap.meta.supports_folders {
                             badge(theme_cfg, font, "Folders", theme_cfg.success)
                         } else {
@@ -110,7 +97,7 @@ pub fn view<'a>(
                         let pid = plugin_id.clone();
                         move |v| Message::TogglePlugin(pid.clone(), v)
                     })
-                    .size(16)
+                    .size(TOGGLER_SIZE)
                     .style(styles::toggler_style(theme_cfg)),
             ]
             .spacing(8)
@@ -136,7 +123,7 @@ pub fn view<'a>(
                             key: k.clone(),
                             value: SettingValue::Bool(v),
                         })
-                        .size(15)
+                        .size(TOGGLER_SIZE)
                         .style(styles::toggler_style(theme_cfg))
                         .boxed()
                 }
@@ -155,9 +142,9 @@ pub fn view<'a>(
                             key: k.clone(),
                             value: SettingValue::String(v),
                         })
-                        .padding([5, 8])
+                        .padding(INPUT_PADDING)
                         .size(font.px(11.5))
-                        .width(Length::Fixed(260.0))
+                        .width(Length::Fixed(SETTING_DROPDOWN_WIDTH))
                         .style(styles::search_input_style(theme_cfg))
                         .boxed()
                 }
@@ -177,7 +164,7 @@ pub fn view<'a>(
                                 value: SettingValue::Integer(parsed),
                             }
                         })
-                        .padding([5, 8])
+                        .padding(INPUT_PADDING)
                         .size(font.px(11.5))
                         .width(Length::Fixed(100.0))
                         .style(styles::search_input_style(theme_cfg))
@@ -207,9 +194,9 @@ pub fn view<'a>(
                             }
                         })
                         .text_size(font.px(11.5))
-                    .style(styles::pick_list_style(theme_cfg))
-                    .menu_style(styles::menu_style(theme_cfg))
-                    .boxed()
+                        .style(styles::pick_list_style(theme_cfg))
+                        .menu_style(styles::menu_style(theme_cfg))
+                        .boxed()
                 }
             };
 
@@ -245,16 +232,7 @@ pub fn view<'a>(
         );
     }
 
-    column![
-        header,
-        probe_bar,
-        scrollable(cards)
-            .style(styles::scrollable_style(theme_cfg))
-            .height(Length::Fill),
-    ]
-    .spacing(12)
-    .padding(16)
-    .width(Length::Fill)
-    .height(Length::Fill)
-    .boxed()
+    column![header, probe_bar, cards]
+        .spacing(PAGE_SPACING)
+        .boxed()
 }

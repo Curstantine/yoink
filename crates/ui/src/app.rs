@@ -21,7 +21,7 @@ use uuid::Uuid;
 use crate::message::Message;
 use crate::tray::TrayController;
 use crate::views::{
-    downloads, linkgrabber, plugins as plugins_view, settings, status_bar,
+    downloads, linkgrabber, settings, status_bar,
     titlebar::{resize_handles_overlay, TitlebarView, TITLEBAR_HEIGHT},
 };
 
@@ -58,6 +58,8 @@ pub struct App {
 
     // LinkGrabber view state
     grabber_quick_url: String,
+    grabber_selection_anchor: Option<(Uuid, Uuid)>,
+    modifiers: iced::keyboard::Modifiers,
     active_link_checks: usize,
 
     // Plugins view state
@@ -127,6 +129,8 @@ impl App {
             inspector_checksum_algo: ChecksumAlgorithm::Sha256,
             inspector_checksum_input: String::new(),
             grabber_quick_url: String::new(),
+            grabber_selection_anchor: None,
+            modifiers: iced::keyboard::Modifiers::empty(),
             active_link_checks: 0,
             plugin_test_url: String::new(),
             plugin_test_result: None,
@@ -425,6 +429,10 @@ impl App {
                     iced::window::oldest().and_then(move |id| iced::window::drag_resize(id, dir))
                 }
             }
+            Message::ModifiersChanged(mods) => {
+                self.modifiers = mods;
+                Task::none()
+            }
             Message::TrayAction(action) => match action {
                 crate::tray::TrayAction::ShowWindow => {
                     if let Some(id) = self.main_window_id {
@@ -476,6 +484,24 @@ impl App {
                     false,
                 )
             }
+            Message::GrabberPasteClipboard => {
+                if self.state.active_tab == ViewTab::LinkGrabber {
+                    if let Some(text) = ClipboardWatcher::get_text() {
+                        let urls = extract_urls_from_text(&text);
+                        if !urls.is_empty() {
+                            return self.analyze_and_stage_task(
+                                urls,
+                                String::new(),
+                                self.config.default_download_dir.clone(),
+                                self.config.extract.enabled,
+                                None,
+                                false,
+                            );
+                        }
+                    }
+                }
+                Task::none()
+            }
             Message::GrabberLinksAnalyzed {
                 packages,
                 start_immediately,
@@ -497,11 +523,46 @@ impl App {
                 Task::none()
             }
             Message::GrabberToggleLinkSelected(pid, lid) => {
+                if self.modifiers.shift() {
+                    if let Some((anchor_pkg, anchor_link)) = self.grabber_selection_anchor {
+                        let mut flat = Vec::new();
+                        for p in &self.grabbed_packages {
+                            for l in &p.links {
+                                flat.push((p.id, l.id));
+                            }
+                        }
+                        if let (Some(a), Some(b)) = (
+                            flat.iter()
+                                .position(|&(p, l)| p == anchor_pkg && l == anchor_link),
+                            flat.iter().position(|&(p, l)| p == pid && l == lid),
+                        ) {
+                            let anchor_selected = self
+                                .grabbed_packages
+                                .iter()
+                                .find(|p| p.id == anchor_pkg)
+                                .and_then(|p| p.links.iter().find(|l| l.id == anchor_link))
+                                .map(|l| l.selected)
+                                .unwrap_or(true);
+                            let (start, end) = if a <= b { (a, b) } else { (b, a) };
+                            let target_ids: std::collections::HashSet<(Uuid, Uuid)> =
+                                flat[start..=end].iter().copied().collect();
+                            for p in &mut self.grabbed_packages {
+                                for l in &mut p.links {
+                                    if target_ids.contains(&(p.id, l.id)) {
+                                        l.selected = anchor_selected;
+                                    }
+                                }
+                            }
+                            return Task::none();
+                        }
+                    }
+                }
                 if let Some(p) = self.grabbed_packages.iter_mut().find(|p| p.id == pid) {
                     if let Some(l) = p.links.iter_mut().find(|l| l.id == lid) {
                         l.selected = !l.selected;
                     }
                 }
+                self.grabber_selection_anchor = Some((pid, lid));
                 Task::none()
             }
             Message::GrabberPackageNameChanged(pid, name) => {
@@ -513,12 +574,6 @@ impl App {
             Message::GrabberPackagePasswordChanged(pid, pw) => {
                 if let Some(p) = self.grabbed_packages.iter_mut().find(|p| p.id == pid) {
                     p.archive_password = (!pw.trim().is_empty()).then_some(pw);
-                }
-                Task::none()
-            }
-            Message::GrabberPackageAutoExtractToggled(pid, v) => {
-                if let Some(p) = self.grabbed_packages.iter_mut().find(|p| p.id == pid) {
-                    p.auto_extract = v;
                 }
                 Task::none()
             }
@@ -540,42 +595,6 @@ impl App {
                 }
                 Task::none()
             }
-            Message::GrabberStartAll => {
-                let all = std::mem::take(&mut self.grabbed_packages);
-                for gp in all {
-                    self.enqueue_grabbed_package(gp, false);
-                }
-                self.state.active_tab = ViewTab::Downloads;
-                Task::none()
-            }
-            Message::GrabberStartSelected => {
-                let mut remaining = Vec::new();
-                for gp in std::mem::take(&mut self.grabbed_packages) {
-                    let (selected, unselected): (Vec<_>, Vec<_>) =
-                        gp.links.iter().cloned().partition(|l| l.selected);
-                    if !selected.is_empty() {
-                        let mut to_start = gp.clone();
-                        to_start.links = selected;
-                        self.enqueue_grabbed_package(to_start, false);
-                    }
-                    if !unselected.is_empty() {
-                        let mut keep = gp;
-                        keep.links = unselected;
-                        remaining.push(keep);
-                    }
-                }
-                self.grabbed_packages = remaining;
-                self.state.active_tab = ViewTab::Downloads;
-                Task::none()
-            }
-            Message::GrabberRemoveOffline => {
-                for gp in &mut self.grabbed_packages {
-                    gp.links
-                        .retain(|l| !matches!(l.status, LinkStatus::Offline | LinkStatus::Error(_)));
-                }
-                self.grabbed_packages.retain(|p| !p.links.is_empty());
-                Task::none()
-            }
             Message::GrabberRemoveLink(pid, lid) => {
                 if let Some(p) = self.grabbed_packages.iter_mut().find(|p| p.id == pid) {
                     p.links.retain(|l| l.id != lid);
@@ -585,10 +604,6 @@ impl App {
             }
             Message::GrabberRemovePackage(pid) => {
                 self.grabbed_packages.retain(|p| p.id != pid);
-                Task::none()
-            }
-            Message::GrabberClearAll => {
-                self.grabbed_packages.clear();
                 Task::none()
             }
             Message::GrabberImportFile => Task::perform(
@@ -1090,15 +1105,6 @@ impl App {
                 ui_font,
                 &self.grabbed_packages,
                 &self.grabber_quick_url,
-                self.config.clipboard_monitor_enabled,
-            ),
-            ViewTab::Plugins => plugins_view::view(
-                theme_cfg,
-                ui_font,
-                &self.plugin_snapshots,
-                &self.config.plugins,
-                &self.plugin_test_url,
-                self.plugin_test_result.as_deref(),
             ),
             ViewTab::Settings => settings::view(
                 theme_cfg,
@@ -1112,6 +1118,9 @@ impl App {
                     logs: &self.logs,
                     log_filter: self.log_filter,
                     history: &self.history,
+                    plugin_snapshots: &self.plugin_snapshots,
+                    plugin_test_url: &self.plugin_test_url,
+                    plugin_test_result: self.plugin_test_result.as_deref(),
                 },
             ),
         };
@@ -1297,7 +1306,7 @@ impl App {
             gp.save_dir
         };
         let mut pkg = DownloadPackage::new(gp.name, dest_dir.clone());
-        pkg.auto_extract = gp.auto_extract;
+        pkg.auto_extract = self.config.extract.enabled;
         pkg.archive_password = gp.archive_password;
 
         for link in gp.links {
@@ -1315,7 +1324,7 @@ impl App {
             );
             item.total_bytes = link.size;
             item.checksum = link.checksum;
-            item.extract_after_download = gp.auto_extract;
+            item.extract_after_download = self.config.extract.enabled;
             pkg.items.push(item);
         }
         self.engine.send(EngineCommand::AddPackage {
@@ -1340,7 +1349,7 @@ fn load_history_task() -> Task<Message> {
 
 fn handle_window_event(
     event: iced::Event,
-    _status: iced::event::Status,
+    status: iced::event::Status,
     id: iced::window::Id,
 ) -> Option<Message> {
     match event {
@@ -1355,6 +1364,19 @@ fn handle_window_event(
         }
         iced::Event::Window(iced::window::Event::CloseRequested) => Some(Message::WindowClose),
         iced::Event::Window(iced::window::Event::Closed) => Some(Message::WindowClosed(id)),
+        iced::Event::Keyboard(iced::keyboard::Event::ModifiersChanged(mods)) => {
+            Some(Message::ModifiersChanged(mods))
+        }
+        iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
+            key: iced::keyboard::Key::Character(ref c),
+            modifiers,
+            ..
+        }) if status == iced::event::Status::Ignored
+            && modifiers.command()
+            && c.eq_ignore_ascii_case("v") =>
+        {
+            Some(Message::GrabberPasteClipboard)
+        }
         _ => None,
     }
 }

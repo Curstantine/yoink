@@ -92,6 +92,12 @@ pub fn view<'a>(
             "Speed limit & proxy",
         ),
         nav_item(
+            SettingsTab::Plugins,
+            icons::PLUG_SVG,
+            "Plugins",
+            "Site hosters & custom rules",
+        ),
+        nav_item(
             SettingsTab::Logs,
             icons::LIST_VIEW_SVG,
             "Logs & History",

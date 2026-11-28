@@ -26,6 +26,7 @@ pub enum Message {
     TitlebarPressed,
     WindowShowSystemMenu,
     WindowDragResize(window::Direction),
+    ModifiersChanged(iced::keyboard::Modifiers),
     TrayAction(crate::tray::TrayAction),
 
     // Background polling
@@ -34,6 +35,7 @@ pub enum Message {
     // LinkGrabber
     GrabberQuickUrlChanged(String),
     GrabberQuickAdd,
+    GrabberPasteClipboard,
     GrabberLinksAnalyzed {
         packages: Vec<GrabbedPackage>,
         start_immediately: bool,
@@ -42,15 +44,10 @@ pub enum Message {
     GrabberToggleLinkSelected(Uuid, Uuid),
     GrabberPackageNameChanged(Uuid, String),
     GrabberPackagePasswordChanged(Uuid, String),
-    GrabberPackageAutoExtractToggled(Uuid, bool),
     GrabberPickPackageDir(Uuid),
     GrabberPackageDirPicked(Uuid, Option<PathBuf>),
-    GrabberStartAll,
-    GrabberStartSelected,
-    GrabberRemoveOffline,
     GrabberRemoveLink(Uuid, Uuid),
     GrabberRemovePackage(Uuid),
-    GrabberClearAll,
     GrabberImportFile,
     GrabberImportFilePicked(Option<PathBuf>),
     GrabberExportFile,

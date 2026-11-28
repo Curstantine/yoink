@@ -5,12 +5,14 @@ use crate::message::Message;
 use component::styles;
 use config::{AppConfig, SettingsTab};
 use model::{HistoryEntry, LogEntry, LogLevel};
+use plugin::PluginSnapshot;
 use theme::ThemeConfig;
 
 mod connection;
 mod downloads;
 mod general;
 mod logs;
+mod plugins;
 mod sidebar;
 
 pub const PAGE_SPACING: f32 = 18.0;
@@ -55,6 +57,9 @@ pub struct SettingsContext<'a> {
     pub logs: &'a [LogEntry],
     pub log_filter: Option<LogLevel>,
     pub history: &'a [HistoryEntry],
+    pub plugin_snapshots: &'a [PluginSnapshot],
+    pub plugin_test_url: &'a str,
+    pub plugin_test_result: Option<&'a str>,
 }
 
 pub fn view<'a>(
@@ -69,6 +74,7 @@ pub fn view<'a>(
         SettingsTab::General => general::view(theme_cfg, font, &ctx),
         SettingsTab::Downloads => downloads::view(theme_cfg, font, &ctx),
         SettingsTab::Connection => connection::view(theme_cfg, font, &ctx),
+        SettingsTab::Plugins => plugins::view(theme_cfg, font, &ctx),
         SettingsTab::Logs => logs::view(theme_cfg, font, &ctx),
     };
 

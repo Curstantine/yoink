@@ -1,7 +1,7 @@
 use iced::widget::{
     column, container, mouse_area, pick_list, row, scrollable, text_input, Space, Widget,
 };
-use iced::{Alignment, Color, Element, Length};
+use iced::{Alignment, Color, Element, Length, Padding};
 use uuid::Uuid;
 
 use crate::message::Message;
@@ -233,24 +233,47 @@ pub fn view<'a>(
     }
 
     let main_list: Element<'a, Message> = if visible_count == 0 {
-        empty_state(
+        container(empty_state(
             theme_cfg,
             font,
             "No downloads yet",
             "Open LinkGrabber to paste URLs, or enable Clipboard Monitor to grab links automatically.",
-        )
+        ))
+        .padding([0, 16])
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .boxed()
     } else {
-        scrollable(list_col)
-            .style(styles::scrollable_style(theme_cfg))
-            .height(Length::Fill)
-            .boxed()
+        scrollable(
+            container(list_col)
+                .padding(Padding {
+                    top: 0.0,
+                    right: 16.0,
+                    bottom: 16.0,
+                    left: 16.0,
+                })
+                .width(Length::Fill),
+        )
+        .style(styles::scrollable_style(theme_cfg))
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .boxed()
     };
 
-    let mut page = column![toolbar, filter_row, main_list]
-        .spacing(10)
-        .padding(14)
-        .width(Length::Fill)
-        .height(Length::Fill);
+    let mut page = column![
+        container(toolbar).padding([0, 16]).width(Length::Fill),
+        container(filter_row).padding([0, 16]).width(Length::Fill),
+        main_list,
+    ]
+    .spacing(12)
+    .padding(Padding {
+        top: 8.0,
+        right: 0.0,
+        bottom: 0.0,
+        left: 0.0,
+    })
+    .width(Length::Fill)
+    .height(Length::Fill);
 
     if inspector_open {
         let selected_item = selected_id.and_then(|id| {

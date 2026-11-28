@@ -18,7 +18,6 @@ fn view_tab_icon_svg(tab: ViewTab) -> &'static str {
     match tab {
         ViewTab::Downloads => icons::DOWNLOAD_SVG,
         ViewTab::LinkGrabber => icons::LINK_SVG,
-        ViewTab::Plugins => icons::PLUG_SVG,
         ViewTab::Settings => icons::SETTINGS_SVG,
     }
 }

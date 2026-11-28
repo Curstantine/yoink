@@ -136,6 +136,7 @@ pub fn collect_gofile_files(
                 original_url: original_url.to_string(),
                 download_url: link.to_string(),
                 filename: name,
+                relative_dir: None,
                 size,
                 headers: vec![
                     ("Cookie".to_string(), format!("accountToken={token}")),

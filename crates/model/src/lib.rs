@@ -442,6 +442,8 @@ pub struct GrabbedLink {
     pub host: String,
     pub plugin_id: String,
     pub filename: String,
+    #[serde(default)]
+    pub relative_dir: Option<PathBuf>,
     pub size: Option<u64>,
     pub status: LinkStatus,
     pub selected: bool,

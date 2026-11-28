@@ -11,8 +11,8 @@ use serde::Deserialize;
 use tracing::{info, warn};
 use url::Url;
 use yoink_plugin_sdk::{
-    LinkCheckResult, PluginConfigEntry, PluginContext, PluginError, PluginMeta, ResolvedFile,
-    ResolvedResult, SettingOption, SettingValue, SettingsMap, SitePlugin,
+    CrawlResult, LinkCheckResult, PluginConfigEntry, PluginContext, PluginError, PluginMeta,
+    ResolvedFile, ResolvedResult, SettingOption, SettingValue, SettingsMap, SitePlugin,
 };
 
 #[derive(Debug, Clone)]
@@ -123,6 +123,7 @@ impl SitePlugin for CustomTomlPlugin {
                 original_url: url.to_string(),
                 download_url: final_url,
                 filename,
+                relative_dir: None,
                 size,
                 headers: self.headers.clone(),
                 cipher: StreamCipher::None,
@@ -159,7 +160,7 @@ impl PluginManager {
     ) -> Self {
         let mut list: Vec<RegisteredPlugin> = vec![
             RegisteredPlugin {
-                plugin: Arc::new(yoink_plugin_mega::MegaPlugin),
+                plugin: Arc::new(yoink_plugin_mega::MegaPlugin::default()),
                 is_custom: false,
             },
             RegisteredPlugin {
@@ -324,6 +325,23 @@ impl PluginManager {
             .ok_or_else(|| PluginError::InvalidUrl(format!("No enabled plugin handles {url}")))?;
         let ctx = self.context_for(plugin.as_ref());
         let res = plugin.check_link(url, &ctx).await?;
+        Ok((plugin.meta(), res))
+    }
+
+    pub fn is_folder_url(&self, url: &str) -> bool {
+        self.match_plugin(url)
+            .is_some_and(|p| p.is_folder_url(url))
+    }
+
+    pub async fn crawl_url(
+        &self,
+        url: &str,
+    ) -> Result<(PluginMeta, CrawlResult), PluginError> {
+        let plugin = self
+            .match_plugin(url)
+            .ok_or_else(|| PluginError::InvalidUrl(format!("No enabled plugin handles {url}")))?;
+        let ctx = self.context_for(plugin.as_ref());
+        let res = plugin.crawl(url, &ctx).await?;
         Ok((plugin.meta(), res))
     }
 

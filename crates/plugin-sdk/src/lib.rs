@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 
 use async_trait::async_trait;
 use model::{ChecksumSpec, LinkStatus, StreamCipher};
@@ -200,6 +201,7 @@ pub struct ResolvedFile {
     pub original_url: String,
     pub download_url: String,
     pub filename: String,
+    pub relative_dir: Option<PathBuf>,
     pub size: Option<u64>,
     pub headers: Vec<(String, String)>,
     pub cipher: StreamCipher,
@@ -212,6 +214,23 @@ pub struct ResolvedFile {
 pub struct ResolvedResult {
     pub package_name: Option<String>,
     pub files: Vec<ResolvedFile>,
+}
+
+#[derive(Debug, Clone)]
+pub struct CrawledLink {
+    pub url: String,
+    pub filename: String,
+    pub relative_dir: Option<PathBuf>,
+    pub size: Option<u64>,
+    pub status: LinkStatus,
+    pub message: Option<String>,
+    pub checksum: Option<ChecksumSpec>,
+}
+
+#[derive(Debug, Clone)]
+pub struct CrawlResult {
+    pub package_name: Option<String>,
+    pub links: Vec<CrawledLink>,
 }
 
 #[derive(Debug, Clone)]
@@ -264,11 +283,38 @@ pub trait SitePlugin: Send + Sync {
 
     fn can_handle(&self, url: &str) -> bool;
 
+    fn is_folder_url(&self, _url: &str) -> bool {
+        false
+    }
+
     async fn check_link(
         &self,
         url: &str,
         ctx: &PluginContext,
     ) -> Result<LinkCheckResult, PluginError>;
+
+    async fn crawl(&self, url: &str, ctx: &PluginContext) -> Result<CrawlResult, PluginError> {
+        let res = self.check_link(url, ctx).await?;
+        let fallback_name = url
+            .split('/')
+            .next_back()
+            .and_then(|s| s.split('?').next())
+            .filter(|s| !s.is_empty())
+            .map(model::sanitize_filename)
+            .unwrap_or_else(|| "download.bin".to_string());
+        Ok(CrawlResult {
+            package_name: None,
+            links: vec![CrawledLink {
+                url: url.to_string(),
+                filename: res.filename.unwrap_or(fallback_name),
+                relative_dir: None,
+                size: res.size,
+                status: res.status,
+                message: res.message,
+                checksum: None,
+            }],
+        })
+    }
 
     async fn resolve(
         &self,

@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use config::{SettingsTab, ViewTab};
 use iced::window;
 use model::{
-    AfterAllAction, ChecksumAlgorithm, ConflictPolicy, DownloadFilter, GrabbedLink, LogLevel,
+    AfterAllAction, ChecksumAlgorithm, ConflictPolicy, DownloadFilter, GrabbedPackage, LogLevel,
     OverwriteMode, Priority, ProxyMode,
 };
 use uuid::Uuid;
@@ -35,11 +35,8 @@ pub enum Message {
     GrabberQuickUrlChanged(String),
     GrabberQuickAdd,
     GrabberLinksAnalyzed {
-        package_name: String,
-        save_dir: PathBuf,
-        auto_extract: bool,
-        password: Option<String>,
-        links: Vec<GrabbedLink>,
+        packages: Vec<GrabbedPackage>,
+        start_immediately: bool,
     },
     GrabberTogglePackageExpanded(Uuid),
     GrabberToggleLinkSelected(Uuid, Uuid),

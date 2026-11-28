@@ -7134,11 +7134,13 @@ dependencies = [
  "async-trait",
  "base64 0.22.1",
  "cbc",
+ "ctr",
  "model",
  "regex",
  "reqwest",
  "serde",
  "serde_json",
+ "tokio",
  "yoink-plugin-sdk",
 ]
 

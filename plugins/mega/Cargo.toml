@@ -16,4 +16,9 @@ regex.workspace = true
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+tokio.workspace = true
 yoink-plugin-sdk.workspace = true
+
+[dev-dependencies]
+ctr.workspace = true
+tokio = { version = "1", features = ["macros", "rt"] }

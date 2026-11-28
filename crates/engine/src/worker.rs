@@ -16,6 +16,7 @@ use plugin::PluginManager;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use tracing::info;
+use uuid::Uuid;
 
 use crate::checksum::verify_file_checksum;
 use crate::crypto::AesCtrDecryptor;
@@ -29,6 +30,12 @@ pub enum WorkerOutcome {
     Completed(DownloadItem),
     Paused(DownloadItem),
     Cancelled(DownloadItem),
+    Expanded {
+        original_item_id: Uuid,
+        package_id: Uuid,
+        package_name: Option<String>,
+        items: Vec<DownloadItem>,
+    },
     Failed { item: DownloadItem, retryable: bool, error: String },
 }
 
@@ -114,31 +121,72 @@ pub async fn run_download_item(
         });
     };
 
-    // 1. Resolve URL if needed
+    // 1. Resolve URL (or expand folder / multi-file link) if needed
+    let was_resolved_from_plugin = item.resolved_url.is_none();
     if item.resolved_url.is_none() {
         item.status = DownloadStatus::Resolving;
         let _ = event_tx.send(EngineEvent::ItemUpdated(item.clone()));
+
+        if plugins.is_folder_url(&item.original_url) {
+            match plugins.crawl_url(&item.original_url).await {
+                Ok((meta, crawl)) if !crawl.links.is_empty() => {
+                    let expanded_items: Vec<DownloadItem> = crawl
+                        .links
+                        .into_iter()
+                        .map(|cl| {
+                            let host = if cl.url == item.original_url {
+                                item.host.clone()
+                            } else {
+                                plugin::host_from_url(&cl.url)
+                            };
+                            let target_dir = match cl.relative_dir {
+                                Some(ref rel) if !rel.as_os_str().is_empty() => item.save_dir.join(rel),
+                                _ => item.save_dir.clone(),
+                            };
+                            let mut child = DownloadItem::new(
+                                item.package_id,
+                                cl.url,
+                                host,
+                                meta.id.clone(),
+                                sanitize_filename(&cl.filename),
+                                target_dir,
+                            );
+                            child.total_bytes = cl.size;
+                            child.checksum = cl.checksum;
+                            child.priority = item.priority;
+                            child.extract_after_download = item.extract_after_download;
+                            child.archive_password = item.archive_password.clone();
+                            child
+                        })
+                        .collect();
+                    return WorkerOutcome::Expanded {
+                        original_item_id: item.id,
+                        package_id: item.package_id,
+                        package_name: crawl.package_name,
+                        items: expanded_items,
+                    };
+                }
+                Ok(_) => {}
+                Err(e) => {
+                    let err = e.to_string();
+                    item.status = DownloadStatus::Failed(err.clone());
+                    let _ = db.upsert_download(&item).await;
+                    return WorkerOutcome::Failed {
+                        item,
+                        retryable: true,
+                        error: err,
+                    };
+                }
+            }
+        }
+
         match plugins
             .resolve_url(&item.original_url, item.archive_password.as_deref())
             .await
         {
-            Ok((_meta, res)) => {
-                if let Some(first) = res.files.into_iter().next() {
-                    item.resolved_url = Some(first.download_url);
-                    if !first.filename.is_empty() {
-                        item.filename = sanitize_filename(&first.filename);
-                    }
-                    if first.size.is_some() {
-                        item.total_bytes = first.size;
-                    }
-                    item.headers = first.headers;
-                    item.cipher = first.cipher;
-                    if item.checksum.is_none() {
-                        item.checksum = first.checksum;
-                    }
-                    item.mirror_urls = first.mirror_urls;
-                    item.supports_resume = first.supports_resume;
-                } else {
+            Ok((meta, res)) => {
+                let mut files = res.files.into_iter();
+                let Some(first) = files.next() else {
                     let err = "Plugin returned no downloadable files".to_string();
                     item.status = DownloadStatus::Failed(err.clone());
                     let _ = db.upsert_download(&item).await;
@@ -147,7 +195,65 @@ pub async fn run_download_item(
                         retryable: false,
                         error: err,
                     };
+                };
+
+                if files.len() > 0 {
+                    let all_files = std::iter::once(first).chain(files);
+                    let expanded_items: Vec<DownloadItem> = all_files
+                        .map(|rf| {
+                            let host = plugin::host_from_url(&rf.original_url);
+                            let target_dir = match rf.relative_dir {
+                                Some(ref rel) if !rel.as_os_str().is_empty() => item.save_dir.join(rel),
+                                _ => item.save_dir.clone(),
+                            };
+                            let mut child = DownloadItem::new(
+                                item.package_id,
+                                rf.original_url,
+                                host,
+                                meta.id.clone(),
+                                sanitize_filename(&rf.filename),
+                                target_dir,
+                            );
+                            child.resolved_url = Some(rf.download_url);
+                            child.total_bytes = rf.size;
+                            child.headers = rf.headers;
+                            child.cipher = rf.cipher;
+                            child.checksum = rf.checksum;
+                            child.mirror_urls = rf.mirror_urls;
+                            child.supports_resume = rf.supports_resume;
+                            child.priority = item.priority;
+                            child.extract_after_download = item.extract_after_download;
+                            child.archive_password = item.archive_password.clone();
+                            child
+                        })
+                        .collect();
+                    return WorkerOutcome::Expanded {
+                        original_item_id: item.id,
+                        package_id: item.package_id,
+                        package_name: res.package_name,
+                        items: expanded_items,
+                    };
                 }
+
+                item.resolved_url = Some(first.download_url);
+                if !first.filename.is_empty() {
+                    item.filename = sanitize_filename(&first.filename);
+                }
+                if let Some(ref rel) = first.relative_dir {
+                    if !rel.as_os_str().is_empty() {
+                        item.save_dir = item.save_dir.join(rel);
+                    }
+                }
+                if first.size.is_some() {
+                    item.total_bytes = first.size;
+                }
+                item.headers = first.headers;
+                item.cipher = first.cipher;
+                if item.checksum.is_none() {
+                    item.checksum = first.checksum;
+                }
+                item.mirror_urls = first.mirror_urls;
+                item.supports_resume = first.supports_resume;
             }
             Err(e) => {
                 let err = e.to_string();
@@ -249,54 +355,76 @@ pub async fn run_download_item(
 
     let (err_tx, mut err_rx) = mpsc::channel::<(bool, String)>(16);
     let mut handles = Vec::new();
+    let is_zero_byte_file = item.total_bytes == Some(0);
+    let can_refresh_resolved_url = !was_resolved_from_plugin || item.resolved_url.as_deref() != Some(item.original_url.as_str());
 
-    for chunk_idx in 0..item.chunks.len() {
-        let chunk = item.chunks[chunk_idx].clone();
-        if chunk.completed {
-            continue;
+    if is_zero_byte_file {
+        if let Some(c) = item.chunks.first_mut() {
+            c.completed = true;
         }
-
-        let client = client.clone();
-        let url = download_url.clone();
-        let headers = item.headers.clone();
-        let cipher = item.cipher.clone();
-        let part_path = part_path.clone();
-        let limiter = limiter.clone();
-        let cancel = cancel.clone();
-        let shared_chunks = shared_chunks.clone();
-        let total_downloaded = total_downloaded.clone();
-        let err_tx = err_tx.clone();
-        let unknown_len = item.total_bytes.is_none();
-
-        handles.push(tokio::spawn(async move {
-            let mut pos = chunk.start + chunk.downloaded;
-            let mut req = client.get(&url);
-            for (k, v) in &headers {
-                req = req.header(k.as_str(), v.as_str());
-            }
-            if !unknown_len && (pos > 0 || chunk.end != u64::MAX) {
-                req = req.header("Range", format!("bytes={pos}-{}", chunk.end));
+    } else {
+        for chunk_idx in 0..item.chunks.len() {
+            let chunk = item.chunks[chunk_idx].clone();
+            if chunk.completed {
+                continue;
             }
 
-            let resp = match req.send().await {
-                Ok(r) => r,
-                Err(e) => {
-                    let _ = err_tx.send((true, e.to_string())).await;
+            let client = client.clone();
+            let url = download_url.clone();
+            let headers = item.headers.clone();
+            let cipher = item.cipher.clone();
+            let part_path = part_path.clone();
+            let limiter = limiter.clone();
+            let cancel = cancel.clone();
+            let shared_chunks = shared_chunks.clone();
+            let total_downloaded = total_downloaded.clone();
+            let err_tx = err_tx.clone();
+            let unknown_len = item.total_bytes.is_none();
+
+            handles.push(tokio::spawn(async move {
+                let mut pos = chunk.start + chunk.downloaded;
+                if !unknown_len && pos > chunk.end {
+                    let mut guard = shared_chunks.lock().unwrap();
+                    guard[chunk_idx].completed = true;
                     return;
                 }
-            };
 
-            let status = resp.status();
-            if status.as_u16() == 403 || status.as_u16() == 410 {
-                let _ = err_tx.send((true, format!("HTTP {status} (expired link)"))).await;
-                return;
-            }
-            if !status.is_success() && status.as_u16() != 206 {
-                let _ = err_tx
-                    .send((status.is_server_error() || status.as_u16() == 429, format!("HTTP {status}")))
-                    .await;
-                return;
-            }
+                let mut req = client.get(&url);
+                for (k, v) in &headers {
+                    req = req.header(k.as_str(), v.as_str());
+                }
+                if !unknown_len && (pos > 0 || chunk.end != u64::MAX) {
+                    req = req.header("Range", format!("bytes={pos}-{}", chunk.end));
+                }
+
+                let resp = match req.send().await {
+                    Ok(r) => r,
+                    Err(e) => {
+                        let _ = err_tx.send((true, e.to_string())).await;
+                        return;
+                    }
+                };
+
+                let status = resp.status();
+                if status.as_u16() == 509 {
+                    let _ = err_tx
+                        .send((true, "HTTP 509 Bandwidth Limit Exceeded (Mega transfer quota)".to_string()))
+                        .await;
+                    return;
+                }
+                if status.as_u16() == 403
+                    || status.as_u16() == 410
+                    || (status.as_u16() == 404 && can_refresh_resolved_url)
+                {
+                    let _ = err_tx.send((true, format!("HTTP {status} (expired link)"))).await;
+                    return;
+                }
+                if !status.is_success() && status.as_u16() != 206 {
+                    let _ = err_tx
+                        .send((status.is_server_error() || status.as_u16() == 429, format!("HTTP {status}")))
+                        .await;
+                    return;
+                }
 
             // If server ignored Range and returned 200 for a resumed/non-zero chunk, reset to 0 for chunk 0 or abort extra chunks.
             if status.as_u16() == 200 && pos > 0 {
@@ -371,6 +499,7 @@ pub async fn run_download_item(
             }
         }));
     }
+    }
     drop(err_tx);
 
     // Monitor progress & DB persistence while chunk tasks run
@@ -379,7 +508,8 @@ pub async fn run_download_item(
     let mut last_db_flush = Instant::now();
     let mut first_error: Option<(bool, String)> = None;
 
-    loop {
+    if !handles.is_empty() {
+        loop {
         tokio::select! {
             Some(err) = err_rx.recv() => {
                 if first_error.is_none() {
@@ -417,6 +547,7 @@ pub async fn run_download_item(
                 }
             }
         }
+    }
     }
 
     for h in handles {

@@ -477,20 +477,17 @@ impl App {
                 )
             }
             Message::GrabberLinksAnalyzed {
-                package_name,
-                save_dir,
-                auto_extract,
-                password,
-                links,
+                packages,
+                start_immediately,
             } => {
                 self.active_link_checks = self.active_link_checks.saturating_sub(1);
-                if links.is_empty() {
-                    return Task::none();
+                if start_immediately {
+                    for pkg in packages {
+                        self.enqueue_grabbed_package(pkg, false);
+                    }
+                } else {
+                    self.grabbed_packages.extend(packages);
                 }
-                let mut pkg = GrabbedPackage::new(package_name, save_dir, auto_extract);
-                pkg.archive_password = password;
-                pkg.links = links;
-                self.grabbed_packages.push(pkg);
                 Task::none()
             }
             Message::GrabberTogglePackageExpanded(pid) => {
@@ -1199,87 +1196,67 @@ impl App {
         password: Option<String>,
         start_immediately: bool,
     ) -> Task<Message> {
-        if start_immediately {
-            let pkg_title = if package_name.is_empty() {
-                urls.first()
-                    .map(|u| host_from_url(u))
-                    .unwrap_or_else(|| "Downloads".to_string())
-            } else {
-                package_name
-            };
-            let dest_dir = if self.config.create_package_subfolder {
-                save_dir.join(model::sanitize_filename(&pkg_title))
-            } else {
-                save_dir
-            };
-            let mut pkg = DownloadPackage::new(pkg_title, dest_dir.clone());
-            pkg.auto_extract = auto_extract;
-            pkg.archive_password = password;
-            for url in urls {
-                let host = host_from_url(&url);
-                let plugin_id = self
-                    .engine
-                    .plugins()
-                    .match_plugin(&url)
-                    .map(|p| p.meta().id)
-                    .unwrap_or_else(|| "direct".to_string());
-                let fallback_name = url
-                    .split('/')
-                    .next_back()
-                    .and_then(|s| s.split('?').next())
-                    .filter(|s| !s.is_empty())
-                    .map(model::sanitize_filename)
-                    .unwrap_or_else(|| "download.bin".to_string());
-                let mut item = DownloadItem::new(
-                    pkg.id,
-                    url,
-                    host,
-                    plugin_id,
-                    fallback_name,
-                    dest_dir.clone(),
-                );
-                item.extract_after_download = auto_extract;
-                pkg.items.push(item);
-            }
-            self.engine.send(EngineCommand::AddPackage {
-                package: pkg,
-                start_immediately: true,
-            });
-            return Task::none();
-        }
-
         self.active_link_checks += 1;
         let plugins: PluginManager = self.engine.plugins().clone();
         Task::perform(
             async move {
-                let mut links = Vec::new();
+                let mut packages = Vec::new();
+                let mut loose_links = Vec::new();
+
                 for url in urls {
                     let host = host_from_url(&url);
-                    match plugins.check_link(&url).await {
-                        Ok((meta, res)) => {
-                            links.push(GrabbedLink {
-                                id: Uuid::new_v4(),
-                                url,
-                                host,
-                                plugin_id: meta.id,
-                                filename: res.filename.unwrap_or_else(|| "download.bin".into()),
-                                size: res.size,
-                                status: res.status,
-                                selected: true,
-                                checksum: None,
-                            });
+                    match plugins.crawl_url(&url).await {
+                        Ok((meta, crawl)) => {
+                            let mapped: Vec<GrabbedLink> = crawl
+                                .links
+                                .into_iter()
+                                .map(|cl| {
+                                    let link_host = host_from_url(&cl.url);
+                                    GrabbedLink {
+                                        id: Uuid::new_v4(),
+                                        url: cl.url,
+                                        host: link_host,
+                                        plugin_id: meta.id.clone(),
+                                        filename: cl.filename,
+                                        relative_dir: cl.relative_dir,
+                                        size: cl.size,
+                                        status: cl.status,
+                                        selected: true,
+                                        checksum: cl.checksum,
+                                    }
+                                })
+                                .collect();
+
+                            if crawl.package_name.is_some() || mapped.len() > 1 {
+                                let pkg_title = if !package_name.is_empty() {
+                                    package_name.clone()
+                                } else {
+                                    crawl.package_name.unwrap_or_else(|| host.clone())
+                                };
+                                let mut pkg = GrabbedPackage::new(
+                                    pkg_title,
+                                    save_dir.clone(),
+                                    auto_extract,
+                                );
+                                pkg.archive_password = password.clone();
+                                pkg.links = mapped;
+                                packages.push(pkg);
+                            } else {
+                                loose_links.extend(mapped);
+                            }
                         }
                         Err(e) => {
                             let pid = plugins
                                 .match_plugin(&url)
                                 .map(|p| p.meta().id)
                                 .unwrap_or_else(|| "direct".into());
-                            links.push(GrabbedLink {
+                            loose_links.push(GrabbedLink {
                                 id: Uuid::new_v4(),
                                 url,
                                 host,
                                 plugin_id: pid,
                                 filename: "Unknown".into(),
+                                relative_dir: None,
                                 size: None,
                                 status: LinkStatus::Error(e.to_string()),
                                 selected: true,
@@ -1288,24 +1265,27 @@ impl App {
                         }
                     }
                 }
-                let final_name = if package_name.is_empty() {
-                    links
-                        .first()
-                        .map(|l| l.host.clone())
-                        .unwrap_or_else(|| "Grabbed Links".to_string())
-                } else {
-                    package_name
-                };
-                (final_name, save_dir, auto_extract, password, links)
-            },
-            |(package_name, save_dir, auto_extract, password, links)| {
-                Message::GrabberLinksAnalyzed {
-                    package_name,
-                    save_dir,
-                    auto_extract,
-                    password,
-                    links,
+
+                if !loose_links.is_empty() {
+                    let final_name = if package_name.is_empty() {
+                        loose_links
+                            .first()
+                            .map(|l| l.host.clone())
+                            .unwrap_or_else(|| "Grabbed Links".to_string())
+                    } else {
+                        package_name
+                    };
+                    let mut pkg = GrabbedPackage::new(final_name, save_dir, auto_extract);
+                    pkg.archive_password = password;
+                    pkg.links = loose_links;
+                    packages.push(pkg);
                 }
+
+                (packages, start_immediately)
+            },
+            |(packages, start_immediately)| Message::GrabberLinksAnalyzed {
+                packages,
+                start_immediately,
             },
         )
     }
@@ -1321,13 +1301,17 @@ impl App {
         pkg.archive_password = gp.archive_password;
 
         for link in gp.links {
+            let item_dir = match &link.relative_dir {
+                Some(rel) if !rel.as_os_str().is_empty() => dest_dir.join(rel),
+                _ => dest_dir.clone(),
+            };
             let mut item = DownloadItem::new(
                 pkg.id,
                 link.url,
                 link.host,
                 link.plugin_id,
                 link.filename,
-                dest_dir.clone(),
+                item_dir,
             );
             item.total_bytes = link.size;
             item.checksum = link.checksum;

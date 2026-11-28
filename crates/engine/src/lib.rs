@@ -212,6 +212,27 @@ async fn engine_loop(
                     | WorkerOutcome::Cancelled(updated) => {
                         replace_item(&mut packages, updated);
                     }
+                    WorkerOutcome::Expanded {
+                        original_item_id,
+                        package_id,
+                        package_name,
+                        items,
+                    } => {
+                        let _ = db.delete_download(original_item_id).await;
+                        if let Some(pkg) = packages.iter_mut().find(|p| p.id == package_id) {
+                            pkg.items.retain(|i| i.id != original_item_id);
+                            if pkg.items.is_empty() {
+                                if let Some(name) = package_name {
+                                    pkg.name = name;
+                                    let _ = db.upsert_package(pkg).await;
+                                }
+                            }
+                            for new_item in items {
+                                let _ = db.upsert_download(&new_item).await;
+                                pkg.items.push(new_item);
+                            }
+                        }
+                    }
                     WorkerOutcome::Failed { mut item, retryable, error } => {
                         if retryable && item.retries < cfg.max_retries {
                             item.retries += 1;

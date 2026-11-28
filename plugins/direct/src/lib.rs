@@ -288,6 +288,7 @@ impl SitePlugin for DirectPlugin {
                 original_url: url.to_string(),
                 download_url: final_url,
                 filename,
+                relative_dir: None,
                 size,
                 headers,
                 cipher: StreamCipher::None,

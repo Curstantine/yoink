@@ -194,12 +194,25 @@ pub fn view<'a>(
                                     .size(15),
                                 badge(theme_cfg, font, st_label, st_color),
                                 column![
-                                    text(font, link.filename.clone())
-                                        .size(font.px(12.0))
-                                        .color(theme_cfg.text),
-                                    text(font, link.url.clone())
-                                        .size(font.px(10.5))
-                                        .color(theme_cfg.text_muted),
+                                    text(
+                                        font,
+                                        match &link.relative_dir {
+                                            Some(rel) if !rel.as_os_str().is_empty() => {
+                                                format!("{}/{}", rel.display(), link.filename)
+                                            }
+                                            _ => link.filename.clone(),
+                                        }
+                                    )
+                                    .size(font.px(12.0))
+                                    .color(theme_cfg.text),
+                                    match &link.status {
+                                        LinkStatus::Error(err) => text(font, err.clone())
+                                            .size(font.px(10.5))
+                                            .color(theme_cfg.danger),
+                                        _ => text(font, link.url.clone())
+                                            .size(font.px(10.5))
+                                            .color(theme_cfg.text_muted),
+                                    },
                                 ]
                                 .spacing(2)
                                 .width(Length::Fill),

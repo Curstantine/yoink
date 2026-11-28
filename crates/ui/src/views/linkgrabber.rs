@@ -1,8 +1,6 @@
 use std::path::Path;
 
-use iced::widget::{
-    column, container, mouse_area, row, scrollable, text_input, Space, Widget,
-};
+use iced::widget::{column, container, mouse_area, row, scrollable, text_input, Space, Widget};
 use iced::{Alignment, Background, Border, Element, Length, Padding};
 
 use crate::message::Message;
@@ -84,7 +82,7 @@ pub fn view<'a>(
             "LinkGrabber is empty",
             "Paste links above or import a .txt file to analyze and stage downloads.",
         ))
-        .padding([0, 16])
+        .padding([0, 12])
         .width(Length::Fill)
         .height(Length::Fill)
         .boxed()
@@ -206,7 +204,9 @@ pub fn view<'a>(
                         _ => link.filename.clone(),
                     };
                     let (label_text, label_color) = match &link.status {
-                        LinkStatus::Error(err) => (format!("{display_name} — {err}"), theme_cfg.danger),
+                        LinkStatus::Error(err) => {
+                            (format!("{display_name} — {err}"), theme_cfg.danger)
+                        }
                         _ => (display_name, theme_cfg.text),
                     };
 
@@ -221,7 +221,9 @@ pub fn view<'a>(
                             badge(theme_cfg, font, link.plugin_id.clone(), theme_cfg.accent),
                             text(
                                 font,
-                                link.size.map(format_bytes).unwrap_or_else(|| "Unknown".into())
+                                link.size
+                                    .map(format_bytes)
+                                    .unwrap_or_else(|| "Unknown".into())
                             )
                             .size(font.px(11.0))
                             .color(theme_cfg.text_muted)
@@ -251,13 +253,14 @@ pub fn view<'a>(
             }
             col = col.push(pkg_col);
         }
+
         scrollable(
             container(col)
                 .padding(Padding {
                     top: 0.0,
-                    right: 16.0,
+                    right: 12.0,
                     bottom: 16.0,
-                    left: 16.0,
+                    left: 12.0,
                 })
                 .width(Length::Fill),
         )
@@ -268,10 +271,10 @@ pub fn view<'a>(
     };
 
     column![
-        container(top_bar).padding([0, 16]).width(Length::Fill),
+        container(top_bar).padding([0, 12]).width(Length::Fill),
         list,
     ]
-    .spacing(12)
+    .spacing(8)
     .padding(Padding {
         top: 8.0,
         right: 0.0,

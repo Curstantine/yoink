@@ -32,7 +32,9 @@ pub fn view<'a>(
         button(
             row![
                 icons::icon(icons::PLAY_SVG, 13.0, theme_cfg.success),
-                text(font, "Start All").size(font.px(11.5)).color(theme_cfg.text),
+                text(font, "Start All")
+                    .size(font.px(11.5))
+                    .color(theme_cfg.text),
             ]
             .spacing(5)
             .align_y(Alignment::Center),
@@ -43,7 +45,9 @@ pub fn view<'a>(
         button(
             row![
                 icons::icon(icons::PAUSE_SVG, 13.0, theme_cfg.warning_color()),
-                text(font, "Pause All").size(font.px(11.5)).color(theme_cfg.text),
+                text(font, "Pause All")
+                    .size(font.px(11.5))
+                    .color(theme_cfg.text),
             ]
             .spacing(5)
             .align_y(Alignment::Center),
@@ -54,7 +58,9 @@ pub fn view<'a>(
         button(
             row![
                 icons::icon(icons::STOP_SVG, 13.0, theme_cfg.danger),
-                text(font, "Stop All").size(font.px(11.5)).color(theme_cfg.text),
+                text(font, "Stop All")
+                    .size(font.px(11.5))
+                    .color(theme_cfg.text),
             ]
             .spacing(5)
             .align_y(Alignment::Center),
@@ -65,7 +71,9 @@ pub fn view<'a>(
         button(
             row![
                 icons::icon(icons::CHECK_SVG, 13.0, theme_cfg.text_muted),
-                text(font, "Clear Done").size(font.px(11.5)).color(theme_cfg.text),
+                text(font, "Clear Done")
+                    .size(font.px(11.5))
+                    .color(theme_cfg.text),
             ]
             .spacing(5)
             .align_y(Alignment::Center),
@@ -141,7 +149,11 @@ pub fn view<'a>(
         let pkg_prog = pkg.progress();
         let pkg_size_str = match pkg.total_bytes() {
             Some(tot) if tot > 0 => {
-                format!("{} / {}", format_bytes(pkg.downloaded_bytes()), format_bytes(tot))
+                format!(
+                    "{} / {}",
+                    format_bytes(pkg.downloaded_bytes()),
+                    format_bytes(tot)
+                )
             }
             _ => format_bytes(pkg.downloaded_bytes()),
         };
@@ -200,10 +212,14 @@ pub fn view<'a>(
                         .padding([4, 6])
                         .style(styles::ghost_button(theme_cfg, false))
                         .on_press(Message::StartPackage(pkg.id)),
-                    button(icons::icon(icons::PAUSE_SVG, 13.0, theme_cfg.warning_color()))
-                        .padding([4, 6])
-                        .style(styles::ghost_button(theme_cfg, false))
-                        .on_press(Message::PausePackage(pkg.id)),
+                    button(icons::icon(
+                        icons::PAUSE_SVG,
+                        13.0,
+                        theme_cfg.warning_color()
+                    ))
+                    .padding([4, 6])
+                    .style(styles::ghost_button(theme_cfg, false))
+                    .on_press(Message::PausePackage(pkg.id)),
                     button(icons::icon(icons::TRASH_SVG, 13.0, theme_cfg.danger))
                         .padding([4, 6])
                         .style(styles::ghost_button(theme_cfg, false))
@@ -239,7 +255,7 @@ pub fn view<'a>(
             "No downloads yet",
             "Open LinkGrabber to paste URLs, or enable Clipboard Monitor to grab links automatically.",
         ))
-        .padding([0, 16])
+        .padding([0, 12])
         .width(Length::Fill)
         .height(Length::Fill)
         .boxed()
@@ -248,9 +264,9 @@ pub fn view<'a>(
             container(list_col)
                 .padding(Padding {
                     top: 0.0,
-                    right: 16.0,
+                    right: 12.0,
                     bottom: 16.0,
-                    left: 16.0,
+                    left: 12.0,
                 })
                 .width(Length::Fill),
         )
@@ -261,11 +277,11 @@ pub fn view<'a>(
     };
 
     let mut page = column![
-        container(toolbar).padding([0, 16]).width(Length::Fill),
-        container(filter_row).padding([0, 16]).width(Length::Fill),
+        container(toolbar).padding([0, 12]).width(Length::Fill),
+        container(filter_row).padding([0, 12]).width(Length::Fill),
         main_list,
     ]
-    .spacing(12)
+    .spacing(8)
     .padding(Padding {
         top: 8.0,
         right: 0.0,
@@ -314,7 +330,11 @@ fn render_item_row<'a>(
     let st_color = status_color(theme_cfg, &item.status);
     let prog = item.progress();
     let size_text = match item.total_bytes {
-        Some(t) if t > 0 => format!("{} / {}", format_bytes(item.downloaded_bytes), format_bytes(t)),
+        Some(t) if t > 0 => format!(
+            "{} / {}",
+            format_bytes(item.downloaded_bytes),
+            format_bytes(t)
+        ),
         _ => format_bytes(item.downloaded_bytes),
     };
     let eta_text = item
@@ -323,10 +343,14 @@ fn render_item_row<'a>(
         .unwrap_or_else(|| "—".to_string());
 
     let primary_action = if item.status.can_pause() {
-        button(icons::icon(icons::PAUSE_SVG, 13.0, theme_cfg.warning_color()))
-            .padding([4, 6])
-            .style(styles::ghost_button(theme_cfg, false))
-            .on_press(Message::PauseItem(item.id))
+        button(icons::icon(
+            icons::PAUSE_SVG,
+            13.0,
+            theme_cfg.warning_color(),
+        ))
+        .padding([4, 6])
+        .style(styles::ghost_button(theme_cfg, false))
+        .on_press(Message::PauseItem(item.id))
     } else if item.status.can_start() {
         button(icons::icon(icons::PLAY_SVG, 13.0, theme_cfg.success))
             .padding([4, 6])
@@ -368,12 +392,7 @@ fn render_item_row<'a>(
                 .color(theme_cfg.text_muted)
                 .width(Length::Fixed(130.0)),
             column![
-                ProgressBar::new(
-                    prog,
-                    theme_cfg.progress_track_color(),
-                    st_color,
-                )
-                .height(5.0),
+                ProgressBar::new(prog, theme_cfg.progress_track_color(), st_color,).height(5.0),
                 row![
                     text(font, format!("{:.1}%", prog * 100.0))
                         .size(font.px(10.0))
@@ -420,9 +439,12 @@ fn render_inspector<'a>(
 ) -> Element<'a, Message> {
     let Some(item) = selected else {
         return container(
-            text(font, "Select a download item to inspect chunks, verify checksums, or extract.")
-                .size(font.px(11.5))
-                .color(theme_cfg.text_muted),
+            text(
+                font,
+                "Select a download item to inspect chunks, verify checksums, or extract.",
+            )
+            .size(font.px(11.5))
+            .color(theme_cfg.text_muted),
         )
         .padding([12, 16])
         .width(Length::Fill)
@@ -457,10 +479,15 @@ fn render_inspector<'a>(
     let extract_info = match &item.extract_status {
         ExtractStatus::None => "None".to_string(),
         ExtractStatus::Pending => "Pending".to_string(),
-        ExtractStatus::Extracting { progress, current_file } => {
+        ExtractStatus::Extracting {
+            progress,
+            current_file,
+        } => {
             format!("{:.0}% ({current_file})", progress * 100.0)
         }
-        ExtractStatus::Completed { extracted_files, .. } => {
+        ExtractStatus::Completed {
+            extracted_files, ..
+        } => {
             format!("Extracted {extracted_files} file(s)")
         }
         ExtractStatus::Failed(e) => format!("Failed: {e}"),

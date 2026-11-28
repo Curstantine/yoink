@@ -20,36 +20,35 @@ pub fn view<'a>(
         Some("Built-in hoster plugins and custom TOML rules from the plugins directory"),
     );
 
-    let probe_bar = column![
-        row![
-            text_input("Test any URL against enabled plugins...", ctx.plugin_test_url)
-                .on_input(Message::PluginTestUrlChanged)
-                .on_submit(Message::PluginTestProbe)
-                .padding([6, 10])
-                .size(font.px(12.0))
-                .width(Length::Fill)
-                .style(styles::search_input_style(theme_cfg)),
-            button(
-                text(font, "Test URL")
-                    .size(font.px(11.5))
-                    .color(theme_cfg.background),
-            )
-            .padding([6, 14])
-            .style(styles::primary_button(theme_cfg))
-            .on_press(Message::PluginTestProbe),
-        ]
-        .spacing(8)
-        .align_y(Alignment::Center),
-        if let Some(res) = ctx.plugin_test_result {
+    let mut probe_bar = column![row![
+        text_input(
+            "Test any URL against enabled plugins...",
+            ctx.plugin_test_url
+        )
+        .on_input(Message::PluginTestUrlChanged)
+        .on_submit(Message::PluginTestProbe)
+        .padding([6, 10])
+        .size(font.px(12.0))
+        .width(Length::Fill)
+        .style(styles::search_input_style(theme_cfg)),
+        button(
+            text(font, "Test URL")
+                .size(font.px(11.5))
+                .color(theme_cfg.background),
+        )
+        .padding([6, 14])
+        .style(styles::primary_button(theme_cfg))
+        .on_press(Message::PluginTestProbe),
+    ]];
+
+    if let Some(res) = ctx.plugin_test_result {
+        probe_bar = probe_bar.push(
             text(font, res)
                 .size(font.px(11.5))
                 .color(theme_cfg.primary)
-                .boxed()
-        } else {
-            Space::new().height(0).boxed()
-        }
-    ]
-    .spacing(8);
+                .boxed(),
+        );
+    }
 
     let mut cards = column![].spacing(10);
     for snap in ctx.plugin_snapshots {
@@ -61,49 +60,47 @@ pub fn view<'a>(
             domain_row = domain_row.push(badge(theme_cfg, font, d.clone(), theme_cfg.accent));
         }
 
-        let mut card_col = column![
-            row![
-                icons::icon(icons::PLUG_SVG, 15.0, theme_cfg.primary),
-                column![
-                    row![
-                        text(font, snap.meta.name.clone())
-                            .size(font.px(13.0))
-                            .color(theme_cfg.text),
-                        Space::new().width(6),
-                        badge(
-                            theme_cfg,
-                            font,
-                            format!("v{}", snap.meta.version),
-                            theme_cfg.text_muted,
-                        ),
-                        if snap.meta.supports_folders {
-                            badge(theme_cfg, font, "Folders", theme_cfg.success)
-                        } else {
-                            Space::new().width(0).boxed()
-                        },
-                    ]
-                    .spacing(4)
-                    .align_y(Alignment::Center),
-                    text(font, snap.meta.description.clone())
-                        .size(font.px(11.0))
-                        .color(theme_cfg.text_muted),
+        let mut card_col = column![row![
+            icons::icon(icons::PLUG_SVG, 15.0, theme_cfg.primary),
+            column![
+                row![
+                    text(font, snap.meta.name.clone())
+                        .size(font.px(13.0))
+                        .color(theme_cfg.text),
+                    Space::new().width(6),
+                    badge(
+                        theme_cfg,
+                        font,
+                        format!("v{}", snap.meta.version),
+                        theme_cfg.text_muted,
+                    ),
+                    if snap.meta.supports_folders {
+                        badge(theme_cfg, font, "Folders", theme_cfg.success)
+                    } else {
+                        Space::new().width(0).boxed()
+                    },
                 ]
-                .spacing(3)
-                .width(Length::Fill),
-                domain_row,
-                Space::new().width(8),
-                toggler(snap.enabled)
-                    .on_toggle({
-                        let pid = plugin_id.clone();
-                        move |v| Message::TogglePlugin(pid.clone(), v)
-                    })
-                    .size(TOGGLER_SIZE)
-                    .style(styles::toggler_style(theme_cfg)),
+                .spacing(4)
+                .align_y(Alignment::Center),
+                text(font, snap.meta.description.clone())
+                    .size(font.px(11.0))
+                    .color(theme_cfg.text_muted),
             ]
-            .spacing(8)
-            .align_y(Alignment::Center)
-            .boxed(),
+            .spacing(3)
+            .width(Length::Fill),
+            domain_row,
+            Space::new().width(8),
+            toggler(snap.enabled)
+                .on_toggle({
+                    let pid = plugin_id.clone();
+                    move |v| Message::TogglePlugin(pid.clone(), v)
+                })
+                .size(TOGGLER_SIZE)
+                .style(styles::toggler_style(theme_cfg)),
         ]
+        .spacing(8)
+        .align_y(Alignment::Center)
+        .boxed(),]
         .spacing(10);
 
         for opt in &snap.settings_schema {

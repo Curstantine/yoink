@@ -931,6 +931,7 @@ dependencies = [
  "iced",
  "model",
  "theme",
+ "uuid",
 ]
 
 [[package]]

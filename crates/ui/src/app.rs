@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use clipboard::ClipboardWatcher;
-use component::{border_vert, styles};
+use component::{border_vert, styles, ContextMenuAction, ContextMenuState};
 use config::{AppConfig, AppState, SettingsTab, ViewTab};
 use crossbeam_channel::Receiver;
 use engine::{DownloadEngine, EngineCommand, EngineEvent};
@@ -71,6 +71,7 @@ pub struct App {
 
     // Settings view state
     new_password_input: String,
+    context_menu: Option<ContextMenuState>,
 }
 
 impl App {
@@ -136,6 +137,7 @@ impl App {
             plugin_test_result: None,
             log_filter: None,
             new_password_input: String::new(),
+            context_menu: None,
         };
 
         let history_task = load_history_task();
@@ -163,6 +165,12 @@ impl App {
 
     pub fn theme(&self, _window: iced::window::Id) -> Theme {
         self.theme_manager.theme()
+    }
+
+    fn cursor_position(&self) -> iced::Point {
+        let x = f32::from_bits(LAST_CURSOR_X.load(std::sync::atomic::Ordering::Relaxed));
+        let y = f32::from_bits(LAST_CURSOR_Y.load(std::sync::atomic::Ordering::Relaxed));
+        iced::Point::new(x, y)
     }
 
     pub fn subscription(&self) -> Subscription<Message> {
@@ -319,6 +327,7 @@ impl App {
 
             // Navigation & Window
             Message::SelectTab(tab) => {
+                self.context_menu = None;
                 self.state.active_tab = tab;
                 self.state.save();
                 if tab == ViewTab::Settings && self.state.settings_tab == SettingsTab::Logs {
@@ -331,6 +340,7 @@ impl App {
                 Task::none()
             }
             Message::SelectSettingsTab(tab) => {
+                self.context_menu = None;
                 self.state.settings_tab = tab;
                 self.state.save();
                 if tab == SettingsTab::Logs {
@@ -338,6 +348,14 @@ impl App {
                 }
                 Task::none()
             }
+            Message::OpenContextMenu(target) => {
+                self.context_menu = Some(ContextMenuState {
+                    position: self.cursor_position(),
+                    target,
+                });
+                Task::none()
+            }
+            Message::ContextMenu(action) => self.handle_context_menu_action(action),
             Message::WindowOpened(id) => {
                 self.main_window_id = Some(id);
                 self.is_window_focused = true;
@@ -1172,10 +1190,94 @@ impl App {
             };
 
         let mut layers = vec![base];
+        if let Some(ref menu) = self.context_menu {
+            layers.push(component::render_context_menu(
+                menu,
+                theme_cfg,
+                ui_font,
+                self.window_size,
+                Message::ContextMenu,
+            ));
+        }
         if self.config.custom_titlebar && !self.is_maximized {
             layers.push(resize_handles_overlay());
         }
         stack(layers).boxed()
+    }
+
+    fn handle_context_menu_action(&mut self, action: ContextMenuAction) -> Task<Message> {
+        self.context_menu = None;
+        match action {
+            ContextMenuAction::Close => Task::none(),
+            ContextMenuAction::StartItem(id) => self.update(Message::StartItem(id)),
+            ContextMenuAction::ForceStartItem(id) => self.update(Message::ForceStartItem(id)),
+            ContextMenuAction::PauseItem(id) => self.update(Message::PauseItem(id)),
+            ContextMenuAction::ResetItem(id) => self.update(Message::ResetItem(id)),
+            ContextMenuAction::ExtractItem(id) => self.update(Message::ExtractItem(id)),
+            ContextMenuAction::OpenFile(p) => self.update(Message::OpenItemFile(p)),
+            ContextMenuAction::RevealInFolder(p) => self.update(Message::RevealItemInFolder(p)),
+            ContextMenuAction::CopyUrl(url) => {
+                ClipboardWatcher::set_text(&url);
+                Task::none()
+            }
+            ContextMenuAction::RemoveItem(id, delete_files) => {
+                self.update(Message::RemoveItem(id, delete_files))
+            }
+            ContextMenuAction::StartPackage(id) => self.update(Message::StartPackage(id)),
+            ContextMenuAction::PausePackage(id) => self.update(Message::PausePackage(id)),
+            ContextMenuAction::RemovePackage(id, delete_files) => {
+                self.update(Message::RemovePackage(id, delete_files))
+            }
+            ContextMenuAction::QueueStartPackage(pkg_id) => {
+                if let Some(pos) = self.grabbed_packages.iter().position(|p| p.id == pkg_id) {
+                    let mut gp = self.grabbed_packages.remove(pos);
+                    let has_selected = gp.links.iter().any(|l| l.selected);
+                    if has_selected {
+                        let remaining: Vec<GrabbedLink> =
+                            gp.links.iter().filter(|l| !l.selected).cloned().collect();
+                        gp.links.retain(|l| l.selected);
+                        self.enqueue_grabbed_package(gp, false);
+                        if !remaining.is_empty() {
+                            let mut kept = GrabbedPackage::new(
+                                String::new(),
+                                self.config.default_download_dir.clone(),
+                                self.config.extract.enabled,
+                            );
+                            kept.id = pkg_id;
+                            kept.links = remaining;
+                            self.grabbed_packages.insert(pos, kept);
+                        }
+                    } else {
+                        self.enqueue_grabbed_package(gp, false);
+                    }
+                    self.state.active_tab = ViewTab::Downloads;
+                    self.state.save();
+                }
+                Task::none()
+            }
+            ContextMenuAction::QueueSelectAll(pkg_id) => {
+                if let Some(p) = self.grabbed_packages.iter_mut().find(|p| p.id == pkg_id) {
+                    for l in &mut p.links {
+                        l.selected = true;
+                    }
+                }
+                Task::none()
+            }
+            ContextMenuAction::QueueDeselectAll(pkg_id) => {
+                if let Some(p) = self.grabbed_packages.iter_mut().find(|p| p.id == pkg_id) {
+                    for l in &mut p.links {
+                        l.selected = false;
+                    }
+                }
+                Task::none()
+            }
+            ContextMenuAction::QueueRemoveLink(pkg_id, link_id) => {
+                self.update(Message::GrabberRemoveLink(pkg_id, link_id))
+            }
+            ContextMenuAction::QueueRemovePackage(pkg_id) => {
+                self.update(Message::GrabberRemovePackage(pkg_id))
+            }
+        }
     }
 
     fn save_and_sync_config(&self) {
@@ -1347,12 +1449,22 @@ fn load_history_task() -> Task<Message> {
     )
 }
 
+static LAST_CURSOR_X: std::sync::atomic::AtomicU32 =
+    std::sync::atomic::AtomicU32::new(100.0f32.to_bits());
+static LAST_CURSOR_Y: std::sync::atomic::AtomicU32 =
+    std::sync::atomic::AtomicU32::new(100.0f32.to_bits());
+
 fn handle_window_event(
     event: iced::Event,
     status: iced::event::Status,
     id: iced::window::Id,
 ) -> Option<Message> {
     match event {
+        iced::Event::Mouse(iced::mouse::Event::CursorMoved { position }) => {
+            LAST_CURSOR_X.store(position.x.to_bits(), std::sync::atomic::Ordering::Relaxed);
+            LAST_CURSOR_Y.store(position.y.to_bits(), std::sync::atomic::Ordering::Relaxed);
+            None
+        }
         iced::Event::Window(iced::window::Event::Resized(size)) => {
             Some(Message::WindowResized(size))
         }
@@ -1367,6 +1479,10 @@ fn handle_window_event(
         iced::Event::Keyboard(iced::keyboard::Event::ModifiersChanged(mods)) => {
             Some(Message::ModifiersChanged(mods))
         }
+        iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
+            key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape),
+            ..
+        }) => Some(Message::ContextMenu(ContextMenuAction::Close)),
         iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
             key: iced::keyboard::Key::Character(ref c),
             modifiers,

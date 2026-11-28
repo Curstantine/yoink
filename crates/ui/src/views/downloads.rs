@@ -7,7 +7,7 @@ use uuid::Uuid;
 use crate::message::Message;
 use component::{
     badge, border_vert, button, chip, empty_state, icons, styles, text, ChunkProgressBar,
-    ProgressBar,
+    ContextMenuTarget, ProgressBar,
 };
 use model::{
     format_bytes, format_eta, format_speed, ChecksumAlgorithm, ChecksumStatus, DownloadFilter,
@@ -158,81 +158,89 @@ pub fn view<'a>(
             _ => format_bytes(pkg.downloaded_bytes()),
         };
 
-        let pkg_header = container(
-            row![
-                button(icons::icon(chevron, 14.0, theme_cfg.text_muted))
-                    .padding([2, 4])
-                    .style(styles::ghost_button(theme_cfg, false))
-                    .on_press(Message::TogglePackageExpanded(pkg.id)),
-                icons::icon(icons::FOLDER_SVG, 14.0, theme_cfg.primary),
-                column![
-                    row![
-                        text(font, pkg.name.clone())
-                            .size(font.px(12.5))
-                            .color(theme_cfg.text),
-                        Space::new().width(8),
-                        badge(theme_cfg, font, pkg.status_label(), theme_cfg.accent),
-                    ]
-                    .align_y(Alignment::Center),
-                    text(
-                        font,
-                        format!(
-                            "{} file(s)  •  {}  •  {}",
-                            pkg.items.len(),
-                            pkg_size_str,
-                            pkg.save_dir.to_string_lossy()
-                        )
-                    )
-                    .size(font.px(10.5))
-                    .color(theme_cfg.text_muted),
-                ]
-                .spacing(2)
-                .width(Length::FillPortion(4)),
-                column![
-                    ProgressBar::new(
-                        pkg_prog,
-                        theme_cfg.progress_track_color(),
-                        theme_cfg.progress_fill_color(),
-                    )
-                    .height(5.0),
-                    row![
-                        text(font, format!("{:.0}%", pkg_prog * 100.0))
-                            .size(font.px(10.5))
-                            .color(theme_cfg.text_muted),
-                        Space::new().width(Length::Fill),
-                        text(font, format_speed(pkg.combined_speed_bps()))
-                            .size(font.px(10.5))
-                            .color(theme_cfg.text),
-                    ]
-                ]
-                .spacing(3)
-                .width(Length::Fixed(180.0)),
+        let pkg_header = mouse_area(
+            container(
                 row![
-                    button(icons::icon(icons::PLAY_SVG, 13.0, theme_cfg.success))
+                    button(icons::icon(chevron, 14.0, theme_cfg.text_muted))
+                        .padding([2, 4])
+                        .style(styles::ghost_button(theme_cfg, false))
+                        .on_press(Message::TogglePackageExpanded(pkg.id)),
+                    icons::icon(icons::FOLDER_SVG, 14.0, theme_cfg.primary),
+                    column![
+                        row![
+                            text(font, pkg.name.clone())
+                                .size(font.px(12.5))
+                                .color(theme_cfg.text),
+                            Space::new().width(8),
+                            badge(theme_cfg, font, pkg.status_label(), theme_cfg.accent),
+                        ]
+                        .align_y(Alignment::Center),
+                        text(
+                            font,
+                            format!(
+                                "{} file(s)  •  {}  •  {}",
+                                pkg.items.len(),
+                                pkg_size_str,
+                                pkg.save_dir.to_string_lossy()
+                            )
+                        )
+                        .size(font.px(10.5))
+                        .color(theme_cfg.text_muted),
+                    ]
+                    .spacing(2)
+                    .width(Length::FillPortion(4)),
+                    column![
+                        ProgressBar::new(
+                            pkg_prog,
+                            theme_cfg.progress_track_color(),
+                            theme_cfg.progress_fill_color(),
+                        )
+                        .height(5.0),
+                        row![
+                            text(font, format!("{:.0}%", pkg_prog * 100.0))
+                                .size(font.px(10.5))
+                                .color(theme_cfg.text_muted),
+                            Space::new().width(Length::Fill),
+                            text(font, format_speed(pkg.combined_speed_bps()))
+                                .size(font.px(10.5))
+                                .color(theme_cfg.text),
+                        ]
+                    ]
+                    .spacing(3)
+                    .width(Length::Fixed(180.0)),
+                    row![
+                        button(icons::icon(icons::PLAY_SVG, 13.0, theme_cfg.success))
+                            .padding([4, 6])
+                            .style(styles::ghost_button(theme_cfg, false))
+                            .on_press(Message::StartPackage(pkg.id)),
+                        button(icons::icon(
+                            icons::PAUSE_SVG,
+                            13.0,
+                            theme_cfg.warning_color()
+                        ))
                         .padding([4, 6])
                         .style(styles::ghost_button(theme_cfg, false))
-                        .on_press(Message::StartPackage(pkg.id)),
-                    button(icons::icon(
-                        icons::PAUSE_SVG,
-                        13.0,
-                        theme_cfg.warning_color()
-                    ))
-                    .padding([4, 6])
-                    .style(styles::ghost_button(theme_cfg, false))
-                    .on_press(Message::PausePackage(pkg.id)),
-                    button(icons::icon(icons::TRASH_SVG, 13.0, theme_cfg.danger))
-                        .padding([4, 6])
-                        .style(styles::ghost_button(theme_cfg, false))
-                        .on_press(Message::RemovePackage(pkg.id, false)),
+                        .on_press(Message::PausePackage(pkg.id)),
+                        button(icons::icon(icons::TRASH_SVG, 13.0, theme_cfg.danger))
+                            .padding([4, 6])
+                            .style(styles::ghost_button(theme_cfg, false))
+                            .on_press(Message::RemovePackage(pkg.id, false)),
+                    ]
+                    .spacing(2),
                 ]
-                .spacing(2),
-            ]
-            .spacing(8)
-            .align_y(Alignment::Center),
+                .spacing(8)
+                .align_y(Alignment::Center),
+            )
+            .padding([8, 10])
+            .width(Length::Fill)
+            .style(styles::package_row_container(theme_cfg, false)),
         )
-        .padding([8, 10])
-        .width(Length::Fill)
-        .style(styles::package_row_container(theme_cfg, false));
+        .on_right_press(Message::OpenContextMenu(ContextMenuTarget::DownloadPackage {
+            id: pkg.id,
+            name: pkg.name.clone(),
+            save_dir: pkg.save_dir.clone(),
+        }))
+        .boxed();
 
         let mut pkg_block = column![pkg_header].spacing(3);
         if pkg.expanded {
@@ -425,8 +433,25 @@ fn render_item_row<'a>(
     .width(Length::Fill)
     .style(styles::table_row_container(theme_cfg, is_selected));
 
+    let is_completed = matches!(
+        item.status,
+        DownloadStatus::Completed | DownloadStatus::Extracted
+    );
+    let is_archive =
+        extractor::detect_archive(std::path::Path::new(&item.filename)).is_some();
+
     mouse_area(row_content)
         .on_press(Message::SelectDownloadItem(item.id))
+        .on_right_press(Message::OpenContextMenu(ContextMenuTarget::DownloadItem {
+            id: item.id,
+            filename: item.filename.clone(),
+            dest_path: item.dest_path(),
+            can_start: item.status.can_start(),
+            can_pause: item.status.can_pause(),
+            is_completed,
+            is_archive,
+            original_url: item.original_url.clone(),
+        }))
         .boxed()
 }
 

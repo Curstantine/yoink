@@ -7,6 +7,7 @@ use iced::{
 use theme::ThemeConfig;
 
 pub mod button;
+pub mod context_menu;
 pub mod icons;
 pub mod progress;
 pub mod settings;
@@ -16,6 +17,7 @@ pub mod styles;
 
 pub use crate::{
     button::{button, Button},
+    context_menu::{render_context_menu, ContextMenuAction, ContextMenuState, ContextMenuTarget},
     progress::{ChunkProgressBar, ProgressBar},
     settings::{metric_box, settings_card, settings_danger_row, settings_header, settings_row},
     sparkline::SpeedSparkline,

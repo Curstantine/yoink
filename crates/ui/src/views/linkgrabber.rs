@@ -4,7 +4,7 @@ use iced::widget::{column, container, mouse_area, row, scrollable, text_input, S
 use iced::{Alignment, Background, Border, Element, Length, Padding};
 
 use crate::message::Message;
-use component::{badge, button, empty_state, icons, styles, text};
+use component::{badge, button, empty_state, icons, styles, text, ContextMenuTarget};
 use model::{format_bytes, GrabbedPackage, LinkStatus};
 use theme::ThemeConfig;
 
@@ -134,47 +134,58 @@ pub fn view<'a>(
                 );
             }
 
-            let pkg_header = container(
-                column![
-                    row![
-                        square_icon_button(
-                            theme_cfg,
-                            chevron,
-                            14.0,
-                            24.0,
-                            theme_cfg.text_muted,
-                            Message::GrabberTogglePackageExpanded(pkg_id),
-                        ),
-                        text_input("Package name", &pkg.name)
-                            .on_input(move |s| Message::GrabberPackageNameChanged(pkg_id, s))
-                            .padding([4, 8])
-                            .size(font.px(12.0))
-                            .width(Length::Fill)
-                            .style(styles::search_input_style(theme_cfg)),
-                        Space::new().width(8),
-                        text(font, format_bytes(pkg.total_selected_bytes()))
-                            .size(font.px(11.5))
-                            .color(theme_cfg.text),
-                        square_icon_button(
-                            theme_cfg,
-                            icons::TRASH_SVG,
-                            13.0,
-                            24.0,
-                            theme_cfg.danger,
-                            Message::GrabberRemovePackage(pkg_id),
-                        ),
+            let selected_count = pkg.links.iter().filter(|l| l.selected).count();
+            let pkg_header = mouse_area(
+                container(
+                    column![
+                        row![
+                            square_icon_button(
+                                theme_cfg,
+                                chevron,
+                                14.0,
+                                24.0,
+                                theme_cfg.text_muted,
+                                Message::GrabberTogglePackageExpanded(pkg_id),
+                            ),
+                            text_input("Package name", &pkg.name)
+                                .on_input(move |s| Message::GrabberPackageNameChanged(pkg_id, s))
+                                .padding([4, 8])
+                                .size(font.px(12.0))
+                                .width(Length::Fill)
+                                .style(styles::search_input_style(theme_cfg)),
+                            Space::new().width(8),
+                            text(font, format_bytes(pkg.total_selected_bytes()))
+                                .size(font.px(11.5))
+                                .color(theme_cfg.text),
+                            square_icon_button(
+                                theme_cfg,
+                                icons::TRASH_SVG,
+                                13.0,
+                                24.0,
+                                theme_cfg.danger,
+                                Message::GrabberRemovePackage(pkg_id),
+                            ),
+                        ]
+                        .spacing(8)
+                        .align_y(Alignment::Center),
+                        second_row,
                     ]
-                    .spacing(8)
-                    .align_y(Alignment::Center),
-                    second_row,
-                ]
-                .spacing(6),
+                    .spacing(6),
+                )
+                .padding([8, 10])
+                .width(Length::Fill)
+                .style(styles::package_row_container(theme_cfg, false)),
             )
-            .padding([8, 10])
-            .width(Length::Fill)
-            .style(styles::package_row_container(theme_cfg, false));
+            .on_right_press(Message::OpenContextMenu(ContextMenuTarget::QueuePackage {
+                pkg_id,
+                name: pkg.name.clone(),
+                save_dir: pkg.save_dir.clone(),
+                link_count: pkg.links.len(),
+                selected_count,
+            }))
+            .boxed();
 
-            let mut pkg_col = column![pkg_header.boxed()].spacing(3);
+            let mut pkg_col = column![pkg_header].spacing(3);
             if pkg.expanded {
                 for link in &pkg.links {
                     let link_id = link.id;
@@ -246,6 +257,14 @@ pub fn view<'a>(
                     pkg_col = pkg_col.push(
                         mouse_area(row_container)
                             .on_press(Message::GrabberToggleLinkSelected(pkg_id, link_id))
+                            .on_right_press(Message::OpenContextMenu(
+                                ContextMenuTarget::QueueLink {
+                                    pkg_id,
+                                    link_id,
+                                    filename: link.filename.clone(),
+                                    url: link.url.clone(),
+                                },
+                            ))
                             .boxed(),
                     );
                 }

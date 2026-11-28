@@ -226,10 +226,35 @@ pub fn reveal_in_file_manager(path: &Path) -> std::io::Result<()> {
         return Ok(());
     }
 
+    if path.is_dir() {
+        return open_directory(path);
+    }
+
+    let part_path = {
+        let mut s = path.as_os_str().to_os_string();
+        s.push(".part");
+        PathBuf::from(s)
+    };
+
+    let target: PathBuf = if path.exists() {
+        path.to_path_buf()
+    } else if part_path.exists() {
+        part_path
+    } else {
+        let mut cur = path.parent();
+        while let Some(dir) = cur {
+            if dir.is_dir() {
+                return open_directory(dir);
+            }
+            cur = dir.parent();
+        }
+        return Ok(());
+    };
+
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;
-        let arg = windows_explorer_select_arg(path);
+        let arg = windows_explorer_select_arg(&target);
         std::process::Command::new("explorer")
             .raw_arg(arg)
             .spawn()?;
@@ -240,16 +265,15 @@ pub fn reveal_in_file_manager(path: &Path) -> std::io::Result<()> {
     {
         std::process::Command::new("open")
             .arg("-R")
-            .arg(path)
+            .arg(&target)
             .spawn()?;
         Ok(())
     }
 
     #[cfg(all(unix, not(target_os = "macos")))]
     {
-        let owned = path.to_path_buf();
         std::thread::spawn(move || {
-            let abs_path = std::fs::canonicalize(&owned).unwrap_or(owned);
+            let abs_path = std::fs::canonicalize(&target).unwrap_or(target);
             let file_url = path_to_file_url(&abs_path);
             let status = std::process::Command::new("dbus-send")
                 .args([
@@ -266,8 +290,8 @@ pub fn reveal_in_file_manager(path: &Path) -> std::io::Result<()> {
                 return;
             }
 
-            let target = abs_path.parent().unwrap_or(&abs_path);
-            let _ = std::process::Command::new("xdg-open").arg(target).spawn();
+            let dir = abs_path.parent().unwrap_or(&abs_path);
+            let _ = std::process::Command::new("xdg-open").arg(dir).spawn();
         });
         Ok(())
     }

@@ -589,3 +589,77 @@ pub fn toggler_style(cfg: &ThemeConfig) -> impl Fn(&Theme, toggler::Status) -> t
         }
     }
 }
+
+pub fn context_menu_container(cfg: &ThemeConfig) -> impl Fn(&Theme) -> container::Style + '_ {
+    move |_theme| container::Style {
+        background: Some(Background::Color(cfg.surface)),
+        text_color: Some(cfg.text),
+        border: Border {
+            color: cfg.border,
+            width: 1.0,
+            radius: cfg.border_radius.md,
+        },
+        shadow: Shadow {
+            color: Color::from_rgba(0.0, 0.0, 0.0, 0.35),
+            offset: iced::Vector::new(0.0, 4.0),
+            blur_radius: 12.0,
+        },
+        snap: true,
+    }
+}
+
+pub fn context_menu_item(
+    cfg: &ThemeConfig,
+    is_danger: bool,
+) -> impl Fn(&Theme, button::Status) -> button::Style + '_ {
+    move |_theme, status| {
+        let hover_bg = cfg.surface_hover;
+        let normal_fg = if is_danger {
+            Color::from_rgb(0.95, 0.3, 0.3)
+        } else {
+            cfg.text
+        };
+        let hover_fg = if is_danger {
+            Color::from_rgb(1.0, 0.4, 0.4)
+        } else {
+            cfg.primary
+        };
+
+        match status {
+            button::Status::Active => button::Style {
+                background: Some(Background::Color(Color::TRANSPARENT)),
+                text_color: normal_fg,
+                border: Border::default(),
+                shadow: Shadow::default(),
+                snap: true,
+            },
+            button::Status::Hovered => button::Style {
+                background: Some(Background::Color(hover_bg)),
+                text_color: hover_fg,
+                border: Border {
+                    radius: cfg.border_radius.sm,
+                    ..Default::default()
+                },
+                shadow: Shadow::default(),
+                snap: true,
+            },
+            button::Status::Pressed => button::Style {
+                background: Some(Background::Color(blend_color(hover_bg, cfg.primary, 0.15))),
+                text_color: hover_fg,
+                border: Border {
+                    radius: cfg.border_radius.sm,
+                    ..Default::default()
+                },
+                shadow: Shadow::default(),
+                snap: true,
+            },
+            button::Status::Disabled => button::Style {
+                background: Some(Background::Color(Color::TRANSPARENT)),
+                text_color: cfg.text_muted,
+                border: Border::default(),
+                shadow: Shadow::default(),
+                snap: true,
+            },
+        }
+    }
+}

@@ -28,6 +28,8 @@ pub enum Message {
     WindowDragResize(window::Direction),
     ModifiersChanged(iced::keyboard::Modifiers),
     TrayAction(crate::tray::TrayAction),
+    OpenContextMenu(component::ContextMenuTarget),
+    ContextMenu(component::ContextMenuAction),
 
     // Background polling
     EngineTick,

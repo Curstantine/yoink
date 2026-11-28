@@ -11,3 +11,4 @@ font.workspace = true
 iced = { workspace = true, features = ["advanced", "svg", "image", "thread-pool"] }
 model.workspace = true
 theme.workspace = true
+uuid.workspace = true

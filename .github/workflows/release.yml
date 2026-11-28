@@ -165,6 +165,7 @@ jobs:
             --packAuthors Curstantine `
             --packDir $stagingDir `
             --mainExe yoink.exe `
+            --icon assets/yoink.ico `
             --channel windows `
             --outputDir dist-pkg
 

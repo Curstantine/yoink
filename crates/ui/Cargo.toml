@@ -11,6 +11,12 @@ default-run = "yoink"
 name = "yoink"
 path = "src/main.rs"
 
+[package.metadata.winres]
+name = "Yoink"
+FileDescription = "Yoink"
+ProductName = "Yoink"
+OriginalFilename = "yoink.exe"
+
 [dependencies]
 chrono.workspace = true
 clipboard.workspace = true
@@ -60,3 +66,6 @@ windows-sys = { version = "0.61", features = [
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ] }
+
+[build-dependencies]
+winres = "0.1"

@@ -254,7 +254,7 @@ pub fn view<'a>(
                 theme_cfg,
                 font,
                 "Auto-start grabbed links",
-                "Start downloading immediately instead of staging in LinkGrabber",
+                "Start downloading immediately instead of staging in Queue",
                 toggler(ctx.cfg.auto_start_downloads)
                     .on_toggle(Message::ToggleAutoStartDownloads)
                     .size(TOGGLER_SIZE)

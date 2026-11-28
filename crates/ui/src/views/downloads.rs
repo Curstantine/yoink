@@ -253,7 +253,7 @@ pub fn view<'a>(
             theme_cfg,
             font,
             "No downloads yet",
-            "Open LinkGrabber to paste URLs, or enable Clipboard Monitor to grab links automatically.",
+            "Open Queue to paste URLs, or enable Clipboard Monitor to grab links automatically.",
         ))
         .padding([0, 12])
         .width(Length::Fill)

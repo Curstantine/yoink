@@ -54,7 +54,7 @@ impl TitlebarView {
                     format!("Downloads ({active_downloads})")
                 }
                 ViewTab::LinkGrabber if grabber_count > 0 => {
-                    format!("LinkGrabber ({grabber_count})")
+                    format!("Queue ({grabber_count})")
                 }
                 _ => tab.label().to_string(),
             };

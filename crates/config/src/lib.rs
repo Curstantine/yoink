@@ -35,7 +35,7 @@ impl ViewTab {
     pub fn label(self) -> &'static str {
         match self {
             Self::Downloads => "Downloads",
-            Self::LinkGrabber => "LinkGrabber",
+            Self::LinkGrabber => "Queue",
             Self::Settings => "Settings",
         }
     }

@@ -79,7 +79,7 @@ pub fn view<'a>(
         container(empty_state(
             theme_cfg,
             font,
-            "LinkGrabber is empty",
+            "Queue is empty",
             "Paste links above or import a .txt file to analyze and stage downloads.",
         ))
         .padding([0, 12])

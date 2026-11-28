@@ -340,7 +340,10 @@ mod tests {
                 secret: true,
             },
         };
-        assert_eq!(opt.kind.default_value(), SettingValue::String(String::new()));
+        assert_eq!(
+            opt.kind.default_value(),
+            SettingValue::String(String::new())
+        );
 
         let mut map = SettingsMap::new();
         map.insert("token", SettingValue::String("  abc  ".into()));

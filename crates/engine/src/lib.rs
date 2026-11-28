@@ -633,15 +633,7 @@ async fn schedule_ready(
 
         tokio::spawn(async move {
             let outcome = run_download_item(
-                item_clone,
-                pkg_pw,
-                cfg_c,
-                plugins_c,
-                db_c,
-                limiter_c,
-                cancel,
-                paused,
-                event_tx_c,
+                item_clone, pkg_pw, cfg_c, plugins_c, db_c, limiter_c, cancel, paused, event_tx_c,
             )
             .await;
             let _ = done_tx_c.send((id, outcome));
@@ -759,18 +751,8 @@ mod tests {
 
         let cancel = CancellationToken::new();
         let paused = Arc::new(AtomicBool::new(false));
-        let outcome = run_download_item(
-            item,
-            None,
-            cfg,
-            plugins,
-            db,
-            limiter,
-            cancel,
-            paused,
-            ev_tx,
-        )
-        .await;
+        let outcome =
+            run_download_item(item, None, cfg, plugins, db, limiter, cancel, paused, ev_tx).await;
 
         match outcome {
             WorkerOutcome::Completed(done_item) => {

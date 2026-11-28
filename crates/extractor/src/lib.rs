@@ -140,7 +140,17 @@ fn archive_stem(path: &Path) -> String {
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_else(|| "extracted".to_string());
     let lower = name.to_ascii_lowercase();
-    for suffix in [".tar.gz", ".tgz", ".part1.rar", ".7z.001", ".zip", ".tar", ".7z", ".rar", ".gz"] {
+    for suffix in [
+        ".tar.gz",
+        ".tgz",
+        ".part1.rar",
+        ".7z.001",
+        ".zip",
+        ".tar",
+        ".7z",
+        ".rar",
+        ".gz",
+    ] {
         if lower.ends_with(suffix) {
             return name[..name.len() - suffix.len()].to_string();
         }
@@ -163,10 +173,12 @@ where
     let kind = detect_archive(archive_path)
         .ok_or_else(|| ExtractError::Unsupported(archive_path.display().to_string()))?;
 
-    let base_dir = config
-        .custom_extract_dir
-        .clone()
-        .unwrap_or_else(|| archive_path.parent().unwrap_or(Path::new(".")).to_path_buf());
+    let base_dir = config.custom_extract_dir.clone().unwrap_or_else(|| {
+        archive_path
+            .parent()
+            .unwrap_or(Path::new("."))
+            .to_path_buf()
+    });
     let output_dir = if config.create_subfolder {
         base_dir.join(archive_stem(archive_path))
     } else {
@@ -190,13 +202,29 @@ where
     passwords.push(String::new());
 
     let extracted_files = match kind {
-        ArchiveKind::Zip => extract_zip(archive_path, &output_dir, config.overwrite_mode, &passwords, &mut on_progress)?,
-        ArchiveKind::Tar => extract_tar(File::open(archive_path)?, &output_dir, config.overwrite_mode, &mut on_progress)?,
+        ArchiveKind::Zip => extract_zip(
+            archive_path,
+            &output_dir,
+            config.overwrite_mode,
+            &passwords,
+            &mut on_progress,
+        )?,
+        ArchiveKind::Tar => extract_tar(
+            File::open(archive_path)?,
+            &output_dir,
+            config.overwrite_mode,
+            &mut on_progress,
+        )?,
         ArchiveKind::TarGz => {
             let gz = GzDecoder::new(File::open(archive_path)?);
             extract_tar(gz, &output_dir, config.overwrite_mode, &mut on_progress)?
         }
-        ArchiveKind::Gz => extract_single_gz(archive_path, &output_dir, config.overwrite_mode, &mut on_progress)?,
+        ArchiveKind::Gz => extract_single_gz(
+            archive_path,
+            &output_dir,
+            config.overwrite_mode,
+            &mut on_progress,
+        )?,
         ArchiveKind::SevenZ => extract_7z(archive_path, &output_dir, &passwords, &mut on_progress)?,
         ArchiveKind::Rar => extract_with_external_cli(archive_path, &output_dir, &passwords)?,
     };

@@ -1,6 +1,8 @@
 use async_trait::async_trait;
 use model::{sanitize_filename, LinkStatus, StreamCipher};
-use reqwest::header::{HeaderMap, ACCEPT_RANGES, CONTENT_DISPOSITION, CONTENT_LENGTH, CONTENT_RANGE};
+use reqwest::header::{
+    HeaderMap, ACCEPT_RANGES, CONTENT_DISPOSITION, CONTENT_LENGTH, CONTENT_RANGE,
+};
 use url::Url;
 use yoink_plugin_sdk::{
     LinkCheckResult, PluginContext, PluginError, PluginMeta, ResolvedFile, ResolvedResult,
@@ -22,11 +24,7 @@ pub fn parse_content_disposition_filename(header_val: &str) -> Option<String> {
             .strip_prefix("filename*=")
             .or_else(|| trimmed.strip_prefix("FILENAME*="))
         {
-            let encoded = rest
-                .split("''")
-                .nth(1)
-                .unwrap_or(rest)
-                .trim_matches('"');
+            let encoded = rest.split("''").nth(1).unwrap_or(rest).trim_matches('"');
             let decoded = percent_decode(encoded);
             if !decoded.is_empty() {
                 return Some(sanitize_filename(&decoded));
@@ -129,7 +127,9 @@ impl SitePlugin for DirectPlugin {
             SettingOption {
                 key: "user_agent".to_string(),
                 label: "Custom User-Agent".to_string(),
-                description: Some("Override the User-Agent header sent for direct HTTP downloads.".to_string()),
+                description: Some(
+                    "Override the User-Agent header sent for direct HTTP downloads.".to_string(),
+                ),
                 kind: SettingKind::Text {
                     default: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Yoink/0.1".to_string(),
                     placeholder: Some("Mozilla/5.0 ...".to_string()),
@@ -249,10 +249,7 @@ impl SitePlugin for DirectPlugin {
             }
             let get_resp = get_req.send().await?;
             if !get_resp.status().is_success() && get_resp.status().as_u16() != 206 {
-                return Err(PluginError::NotFound(format!(
-                    "HTTP {}",
-                    get_resp.status()
-                )));
+                return Err(PluginError::NotFound(format!("HTTP {}", get_resp.status())));
             }
             let final_url = get_resp.url().to_string();
             let is_partial = get_resp.status().as_u16() == 206;

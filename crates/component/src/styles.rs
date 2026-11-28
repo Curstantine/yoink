@@ -252,7 +252,9 @@ pub fn primary_button(cfg: &ThemeConfig) -> impl Fn(&Theme, button::Status) -> b
     }
 }
 
-pub fn secondary_button(cfg: &ThemeConfig) -> impl Fn(&Theme, button::Status) -> button::Style + '_ {
+pub fn secondary_button(
+    cfg: &ThemeConfig,
+) -> impl Fn(&Theme, button::Status) -> button::Style + '_ {
     move |_theme, status| {
         let (bg, text) = match status {
             button::Status::Active => (cfg.surface, cfg.text),
@@ -360,7 +362,10 @@ pub fn window_control_button(
                 if is_close {
                     (Color::from_rgb8(168, 35, 22), Color::WHITE)
                 } else {
-                    (blend_color(cfg.surface_hover, cfg.primary, 0.15), cfg.primary)
+                    (
+                        blend_color(cfg.surface_hover, cfg.primary, 0.15),
+                        cfg.primary,
+                    )
                 }
             }
             _ => (Color::TRANSPARENT, default_fg),

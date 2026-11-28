@@ -1,6 +1,4 @@
-use iced::widget::{
-    column, container, pick_list, row, slider, text_input, toggler, Space, Widget,
-};
+use iced::widget::{column, container, pick_list, row, slider, text_input, toggler, Space, Widget};
 use iced::{Alignment, Border, Element, Length};
 
 use crate::message::Message;
@@ -118,9 +116,13 @@ pub fn view<'a>(
                         .size(font.px(12.0))
                         .color(theme_cfg.primary)
                         .width(Length::Fixed(32.0)),
-                    slider(1..=12, ctx.cfg.max_concurrent_downloads, Message::SetMaxConcurrentDownloads)
-                        .width(Length::Fixed(SETTING_SLIDER_WIDTH))
-                        .style(styles::settings_slider_style(theme_cfg)),
+                    slider(
+                        1..=12,
+                        ctx.cfg.max_concurrent_downloads,
+                        Message::SetMaxConcurrentDownloads
+                    )
+                    .width(Length::Fixed(SETTING_SLIDER_WIDTH))
+                    .style(styles::settings_slider_style(theme_cfg)),
                 ]
                 .align_y(Alignment::Center),
             ),
@@ -134,9 +136,13 @@ pub fn view<'a>(
                         .size(font.px(12.0))
                         .color(theme_cfg.primary)
                         .width(Length::Fixed(32.0)),
-                    slider(1..=16, ctx.cfg.max_chunks_per_download, Message::SetMaxChunksPerDownload)
-                        .width(Length::Fixed(SETTING_SLIDER_WIDTH))
-                        .style(styles::settings_slider_style(theme_cfg)),
+                    slider(
+                        1..=16,
+                        ctx.cfg.max_chunks_per_download,
+                        Message::SetMaxChunksPerDownload
+                    )
+                    .width(Length::Fixed(SETTING_SLIDER_WIDTH))
+                    .style(styles::settings_slider_style(theme_cfg)),
                 ]
                 .align_y(Alignment::Center),
             ),
@@ -150,9 +156,13 @@ pub fn view<'a>(
                         .size(font.px(12.0))
                         .color(theme_cfg.primary)
                         .width(Length::Fixed(32.0)),
-                    slider(1..=8, ctx.cfg.max_downloads_per_host, Message::SetMaxDownloadsPerHost)
-                        .width(Length::Fixed(SETTING_SLIDER_WIDTH))
-                        .style(styles::settings_slider_style(theme_cfg)),
+                    slider(
+                        1..=8,
+                        ctx.cfg.max_downloads_per_host,
+                        Message::SetMaxDownloadsPerHost
+                    )
+                    .width(Length::Fixed(SETTING_SLIDER_WIDTH))
+                    .style(styles::settings_slider_style(theme_cfg)),
                 ]
                 .align_y(Alignment::Center),
             ),

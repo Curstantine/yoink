@@ -36,7 +36,11 @@ pub enum WorkerOutcome {
         package_name: Option<String>,
         items: Vec<DownloadItem>,
     },
-    Failed { item: DownloadItem, retryable: bool, error: String },
+    Failed {
+        item: DownloadItem,
+        retryable: bool,
+        error: String,
+    },
 }
 
 fn resolve_dest_conflict(dest: &Path, policy: ConflictPolicy) -> Option<PathBuf> {
@@ -141,7 +145,9 @@ pub async fn run_download_item(
                                 plugin::host_from_url(&cl.url)
                             };
                             let target_dir = match cl.relative_dir {
-                                Some(ref rel) if !rel.as_os_str().is_empty() => item.save_dir.join(rel),
+                                Some(ref rel) if !rel.as_os_str().is_empty() => {
+                                    item.save_dir.join(rel)
+                                }
                                 _ => item.save_dir.clone(),
                             };
                             let mut child = DownloadItem::new(
@@ -204,7 +210,9 @@ pub async fn run_download_item(
                         .map(|rf| {
                             let host = plugin::host_from_url(&rf.original_url);
                             let target_dir = match rf.relative_dir {
-                                Some(ref rel) if !rel.as_os_str().is_empty() => item.save_dir.join(rel),
+                                Some(ref rel) if !rel.as_os_str().is_empty() => {
+                                    item.save_dir.join(rel)
+                                }
                                 _ => item.save_dir.clone(),
                             };
                             let mut child = DownloadItem::new(
@@ -357,7 +365,8 @@ pub async fn run_download_item(
     let (err_tx, mut err_rx) = mpsc::channel::<(bool, String)>(16);
     let mut handles = Vec::new();
     let is_zero_byte_file = item.total_bytes == Some(0);
-    let can_refresh_resolved_url = !was_resolved_from_plugin || item.resolved_url.as_deref() != Some(item.original_url.as_str());
+    let can_refresh_resolved_url = !was_resolved_from_plugin
+        || item.resolved_url.as_deref() != Some(item.original_url.as_str());
 
     if is_zero_byte_file {
         if let Some(c) = item.chunks.first_mut() {
@@ -409,7 +418,10 @@ pub async fn run_download_item(
                 let status = resp.status();
                 if status.as_u16() == 509 {
                     let _ = err_tx
-                        .send((true, "HTTP 509 Bandwidth Limit Exceeded (Mega transfer quota)".to_string()))
+                        .send((
+                            true,
+                            "HTTP 509 Bandwidth Limit Exceeded (Mega transfer quota)".to_string(),
+                        ))
                         .await;
                     return;
                 }
@@ -417,89 +429,96 @@ pub async fn run_download_item(
                     || status.as_u16() == 410
                     || (status.as_u16() == 404 && can_refresh_resolved_url)
                 {
-                    let _ = err_tx.send((true, format!("HTTP {status} (expired link)"))).await;
+                    let _ = err_tx
+                        .send((true, format!("HTTP {status} (expired link)")))
+                        .await;
                     return;
                 }
                 if !status.is_success() && status.as_u16() != 206 {
                     let _ = err_tx
-                        .send((status.is_server_error() || status.as_u16() == 429, format!("HTTP {status}")))
+                        .send((
+                            status.is_server_error() || status.as_u16() == 429,
+                            format!("HTTP {status}"),
+                        ))
                         .await;
                     return;
                 }
 
-            // If server ignored Range and returned 200 for a resumed/non-zero chunk, reset to 0 for chunk 0 or abort extra chunks.
-            if status.as_u16() == 200 && pos > 0 {
-                if chunk.index > 0 {
-                    return;
+                // If server ignored Range and returned 200 for a resumed/non-zero chunk, reset to 0 for chunk 0 or abort extra chunks.
+                if status.as_u16() == 200 && pos > 0 {
+                    if chunk.index > 0 {
+                        return;
+                    }
+                    let prev = chunk.downloaded;
+                    pos = 0;
+                    total_downloaded.fetch_sub(prev, Ordering::Relaxed);
+                    let mut guard = shared_chunks.lock().unwrap();
+                    guard[chunk_idx].downloaded = 0;
                 }
-                let prev = chunk.downloaded;
-                pos = 0;
-                total_downloaded.fetch_sub(prev, Ordering::Relaxed);
-                let mut guard = shared_chunks.lock().unwrap();
-                guard[chunk_idx].downloaded = 0;
-            }
 
-            let mut file = match OpenOptions::new().write(true).open(&part_path) {
-                Ok(f) => f,
-                Err(e) => {
+                let mut file = match OpenOptions::new().write(true).open(&part_path) {
+                    Ok(f) => f,
+                    Err(e) => {
+                        let _ = err_tx.send((false, e.to_string())).await;
+                        return;
+                    }
+                };
+                if let Err(e) = file.seek(SeekFrom::Start(pos)) {
                     let _ = err_tx.send((false, e.to_string())).await;
                     return;
                 }
-            };
-            if let Err(e) = file.seek(SeekFrom::Start(pos)) {
-                let _ = err_tx.send((false, e.to_string())).await;
-                return;
-            }
 
-            let decryptor = match cipher {
-                StreamCipher::Aes128Ctr { key, nonce } => Some(AesCtrDecryptor::new(key, nonce)),
-                StreamCipher::None => None,
-            };
-
-            let mut stream = resp.bytes_stream();
-            loop {
-                tokio::select! {
-                    _ = cancel.cancelled() => {
-                        let _ = file.flush();
-                        return;
+                let decryptor = match cipher {
+                    StreamCipher::Aes128Ctr { key, nonce } => {
+                        Some(AesCtrDecryptor::new(key, nonce))
                     }
-                    next = stream.next() => {
-                        match next {
-                            Some(Ok(bytes)) => {
-                                let len = bytes.len();
-                                limiter.acquire(len).await;
+                    StreamCipher::None => None,
+                };
 
-                                let mut buf = bytes.to_vec();
-                                if let Some(ref dec) = decryptor {
-                                    dec.decrypt_at(pos, &mut buf);
+                let mut stream = resp.bytes_stream();
+                loop {
+                    tokio::select! {
+                        _ = cancel.cancelled() => {
+                            let _ = file.flush();
+                            return;
+                        }
+                        next = stream.next() => {
+                            match next {
+                                Some(Ok(bytes)) => {
+                                    let len = bytes.len();
+                                    limiter.acquire(len).await;
+
+                                    let mut buf = bytes.to_vec();
+                                    if let Some(ref dec) = decryptor {
+                                        dec.decrypt_at(pos, &mut buf);
+                                    }
+
+                                    if let Err(e) = file.write_all(&buf) {
+                                        let _ = err_tx.send((false, e.to_string())).await;
+                                        return;
+                                    }
+                                    pos += len as u64;
+                                    total_downloaded.fetch_add(len as u64, Ordering::Relaxed);
+                                    let mut guard = shared_chunks.lock().unwrap();
+                                    guard[chunk_idx].downloaded += len as u64;
                                 }
-
-                                if let Err(e) = file.write_all(&buf) {
-                                    let _ = err_tx.send((false, e.to_string())).await;
+                                Some(Err(e)) => {
+                                    let _ = file.flush();
+                                    let _ = err_tx.send((true, e.to_string())).await;
                                     return;
                                 }
-                                pos += len as u64;
-                                total_downloaded.fetch_add(len as u64, Ordering::Relaxed);
-                                let mut guard = shared_chunks.lock().unwrap();
-                                guard[chunk_idx].downloaded += len as u64;
-                            }
-                            Some(Err(e)) => {
-                                let _ = file.flush();
-                                let _ = err_tx.send((true, e.to_string())).await;
-                                return;
-                            }
-                            None => {
-                                let _ = file.flush();
-                                let mut guard = shared_chunks.lock().unwrap();
-                                guard[chunk_idx].completed = true;
-                                return;
+                                None => {
+                                    let _ = file.flush();
+                                    let mut guard = shared_chunks.lock().unwrap();
+                                    guard[chunk_idx].completed = true;
+                                    return;
+                                }
                             }
                         }
                     }
                 }
-            }
-        }));
-    }
+            }));
+        }
     }
     drop(err_tx);
 
@@ -511,44 +530,44 @@ pub async fn run_download_item(
 
     if !handles.is_empty() {
         loop {
-        tokio::select! {
-            Some(err) = err_rx.recv() => {
-                if first_error.is_none() {
-                    first_error = Some(err);
-                    cancel.cancel();
+            tokio::select! {
+                Some(err) = err_rx.recv() => {
+                    if first_error.is_none() {
+                        first_error = Some(err);
+                        cancel.cancel();
+                    }
                 }
-            }
-            _ = tokio::time::sleep(Duration::from_millis(120)) => {
-                let now = Instant::now();
-                let cur = total_downloaded.load(Ordering::Relaxed);
-                let dt = now.duration_since(last_tick).as_secs_f64().max(0.05);
-                let speed = ((cur.saturating_sub(last_bytes)) as f64 / dt) as u64;
-                last_bytes = cur;
-                last_tick = now;
+                _ = tokio::time::sleep(Duration::from_millis(120)) => {
+                    let now = Instant::now();
+                    let cur = total_downloaded.load(Ordering::Relaxed);
+                    let dt = now.duration_since(last_tick).as_secs_f64().max(0.05);
+                    let speed = ((cur.saturating_sub(last_bytes)) as f64 / dt) as u64;
+                    last_bytes = cur;
+                    last_tick = now;
 
-                let chunks_snapshot = shared_chunks.lock().unwrap().clone();
-                item.downloaded_bytes = cur;
-                item.speed_bps = speed;
-                item.chunks = chunks_snapshot;
-                let _ = event_tx.send(EngineEvent::ItemProgress {
-                    id: item_id,
-                    downloaded_bytes: cur,
-                    total_bytes: item.total_bytes,
-                    speed_bps: speed,
-                    chunks: item.chunks.clone(),
-                });
+                    let chunks_snapshot = shared_chunks.lock().unwrap().clone();
+                    item.downloaded_bytes = cur;
+                    item.speed_bps = speed;
+                    item.chunks = chunks_snapshot;
+                    let _ = event_tx.send(EngineEvent::ItemProgress {
+                        id: item_id,
+                        downloaded_bytes: cur,
+                        total_bytes: item.total_bytes,
+                        speed_bps: speed,
+                        chunks: item.chunks.clone(),
+                    });
 
-                if now.duration_since(last_db_flush) >= Duration::from_millis(500) {
-                    let _ = db.update_download_progress(item_id, cur, &item.chunks).await;
-                    last_db_flush = now;
-                }
+                    if now.duration_since(last_db_flush) >= Duration::from_millis(500) {
+                        let _ = db.update_download_progress(item_id, cur, &item.chunks).await;
+                        last_db_flush = now;
+                    }
 
-                if handles.iter().all(|h| h.is_finished()) {
-                    break;
+                    if handles.iter().all(|h| h.is_finished()) {
+                        break;
+                    }
                 }
             }
         }
-    }
     }
 
     for h in handles {
@@ -620,7 +639,10 @@ pub async fn run_download_item(
     };
 
     if final_path != dest_path {
-        if let Some(name) = final_path.file_name().map(|s| s.to_string_lossy().into_owned()) {
+        if let Some(name) = final_path
+            .file_name()
+            .map(|s| s.to_string_lossy().into_owned())
+        {
             item.filename = name;
         }
     }
@@ -658,7 +680,10 @@ pub async fn run_download_item(
     emit_log(LogLevel::Info, format!("Completed {}", item.filename));
 
     // Auto-extract if enabled and file is primary archive volume
-    if item.extract_after_download && cfg.extract.enabled && extractor::detect_archive(&final_path).is_some() {
+    if item.extract_after_download
+        && cfg.extract.enabled
+        && extractor::detect_archive(&final_path).is_some()
+    {
         item.status = DownloadStatus::Extracting;
         item.extract_status = ExtractStatus::Pending;
         let _ = event_tx.send(EngineEvent::ItemUpdated(item.clone()));
@@ -695,7 +720,10 @@ pub async fn run_download_item(
                 };
                 emit_log(
                     LogLevel::Info,
-                    format!("Extracted {} ({} files)", item.filename, outcome.extracted_files),
+                    format!(
+                        "Extracted {} ({} files)",
+                        item.filename, outcome.extracted_files
+                    ),
                 );
             }
             Ok(Err(e)) => {

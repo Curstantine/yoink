@@ -14,7 +14,9 @@ use model::{
     AfterAllAction, DownloadItem, DownloadPackage, GrabbedLink, GrabbedPackage, HistoryEntry,
     LinkStatus, LogEntry, LogLevel,
 };
-use plugin::{extract_urls_from_text, host_from_url, merge_plugin_setting, PluginManager, PluginSnapshot};
+use plugin::{
+    extract_urls_from_text, host_from_url, merge_plugin_setting, PluginManager, PluginSnapshot,
+};
 use theme::ThemeManager;
 use tracing::info;
 use uuid::Uuid;
@@ -139,7 +141,11 @@ impl App {
 
         let history_task = load_history_task();
         let fonts_task = Task::perform(
-            async { tokio::task::spawn_blocking(font::list_font_families).await.unwrap_or_default() },
+            async {
+                tokio::task::spawn_blocking(font::list_font_families)
+                    .await
+                    .unwrap_or_default()
+            },
             Message::FontsLoaded,
         );
         let update_task = Task::perform(updater::check_for_updates(), Message::UpdateCheckFinished);
@@ -372,9 +378,8 @@ impl App {
                     iced::window::is_maximized(id).map(Message::WindowMaximizedChanged),
                 ];
                 #[cfg(not(target_os = "windows"))]
-                let tasks = vec![
-                    iced::window::is_maximized(id).map(Message::WindowMaximizedChanged),
-                ];
+                let tasks =
+                    vec![iced::window::is_maximized(id).map(Message::WindowMaximizedChanged)];
                 Task::batch(tasks)
             }
             Message::WindowClosed(id) => {
@@ -1404,11 +1409,8 @@ impl App {
                                 } else {
                                     crawl.package_name.unwrap_or_else(|| host.clone())
                                 };
-                                let mut pkg = GrabbedPackage::new(
-                                    pkg_title,
-                                    save_dir.clone(),
-                                    auto_extract,
-                                );
+                                let mut pkg =
+                                    GrabbedPackage::new(pkg_title, save_dir.clone(), auto_extract);
                                 pkg.archive_password = password.clone();
                                 pkg.links = mapped;
                                 packages.push(pkg);

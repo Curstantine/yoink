@@ -151,9 +151,10 @@ pub fn parse_mega_url(url: &str) -> Option<MegaTarget> {
     let url = url.trim();
 
     // Modern: https://mega.nz/file/<id>#<key>
-    let re_file =
-        Regex::new(r"(?i)^https?://(?:www\.)?mega(?:\.co)?\.nz/file/([A-Za-z0-9_-]+)#([A-Za-z0-9_-]+)")
-            .ok()?;
+    let re_file = Regex::new(
+        r"(?i)^https?://(?:www\.)?mega(?:\.co)?\.nz/file/([A-Za-z0-9_-]+)#([A-Za-z0-9_-]+)",
+    )
+    .ok()?;
     if let Some(caps) = re_file.captures(url) {
         return Some(MegaTarget::File {
             id: caps[1].to_string(),
@@ -172,7 +173,9 @@ pub fn parse_mega_url(url: &str) -> Option<MegaTarget> {
             caps.get(4).map(|m| m.as_str().to_string()),
         ) {
             (Some(kind), Some(sub_id)) if kind == "file" => Some(MegaFolderFilter::File(sub_id)),
-            (Some(kind), Some(sub_id)) if kind == "folder" => Some(MegaFolderFilter::Folder(sub_id)),
+            (Some(kind), Some(sub_id)) if kind == "folder" => {
+                Some(MegaFolderFilter::Folder(sub_id))
+            }
             _ => None,
         };
         return Some(MegaTarget::Folder {
@@ -183,9 +186,10 @@ pub fn parse_mega_url(url: &str) -> Option<MegaTarget> {
     }
 
     // Legacy file: https://mega.nz/#!<id>!<key>
-    let re_legacy_file =
-        Regex::new(r"(?i)^https?://(?:www\.)?mega(?:\.co)?\.nz/#!([A-Za-z0-9_-]+)!([A-Za-z0-9_-]+)")
-            .ok()?;
+    let re_legacy_file = Regex::new(
+        r"(?i)^https?://(?:www\.)?mega(?:\.co)?\.nz/#!([A-Za-z0-9_-]+)!([A-Za-z0-9_-]+)",
+    )
+    .ok()?;
     if let Some(caps) = re_legacy_file.captures(url) {
         return Some(MegaTarget::File {
             id: caps[1].to_string(),
@@ -202,7 +206,9 @@ pub fn parse_mega_url(url: &str) -> Option<MegaTarget> {
         return Some(MegaTarget::Folder {
             id: caps[1].to_string(),
             key: caps[2].to_string(),
-            filter: caps.get(3).map(|m| MegaFolderFilter::Node(m.as_str().to_string())),
+            filter: caps
+                .get(3)
+                .map(|m| MegaFolderFilter::Node(m.as_str().to_string())),
         });
     }
 
@@ -511,7 +517,11 @@ pub fn select_folder_files(
     files.sort_by(|a, b| {
         a.relative_dir
             .cmp(&b.relative_dir)
-            .then_with(|| a.name.to_ascii_lowercase().cmp(&b.name.to_ascii_lowercase()))
+            .then_with(|| {
+                a.name
+                    .to_ascii_lowercase()
+                    .cmp(&b.name.to_ascii_lowercase())
+            })
             .then_with(|| a.node_id.cmp(&b.node_id))
     });
 
@@ -627,8 +637,7 @@ impl SitePlugin for MegaPlugin {
         url: &str,
         ctx: &PluginContext,
     ) -> Result<LinkCheckResult, PluginError> {
-        let target =
-            parse_mega_url(url).ok_or_else(|| PluginError::InvalidUrl(url.to_string()))?;
+        let target = parse_mega_url(url).ok_or_else(|| PluginError::InvalidUrl(url.to_string()))?;
         match target {
             MegaTarget::File { id, key } => {
                 let raw_key = mega_b64_decode(&key)?;
@@ -706,8 +715,7 @@ impl SitePlugin for MegaPlugin {
     }
 
     async fn crawl(&self, url: &str, ctx: &PluginContext) -> Result<CrawlResult, PluginError> {
-        let target =
-            parse_mega_url(url).ok_or_else(|| PluginError::InvalidUrl(url.to_string()))?;
+        let target = parse_mega_url(url).ok_or_else(|| PluginError::InvalidUrl(url.to_string()))?;
         match target {
             MegaTarget::File { .. } => {
                 let res = self.check_link(url, ctx).await?;
@@ -753,13 +761,13 @@ impl SitePlugin for MegaPlugin {
         _password: Option<&str>,
         ctx: &PluginContext,
     ) -> Result<ResolvedResult, PluginError> {
-        let target =
-            parse_mega_url(url).ok_or_else(|| PluginError::InvalidUrl(url.to_string()))?;
+        let target = parse_mega_url(url).ok_or_else(|| PluginError::InvalidUrl(url.to_string()))?;
         match target {
             MegaTarget::File { id, key } => {
                 let raw_key = mega_b64_decode(&key)?;
                 let (aes_key, nonce) = unfold_file_key(&raw_key)?;
-                let info = mega_rpc(ctx, &[], json!([{ "a": "g", "g": 1, "ssl": 2, "p": id }])).await?;
+                let info =
+                    mega_rpc(ctx, &[], json!([{ "a": "g", "g": 1, "ssl": 2, "p": id }])).await?;
 
                 let download_url = info
                     .get("g")
@@ -812,7 +820,10 @@ impl SitePlugin for MegaPlugin {
                     };
 
                     files.push(ResolvedFile {
-                        original_url: format!("https://mega.nz/folder/{id}#{key}/file/{}", f.node_id),
+                        original_url: format!(
+                            "https://mega.nz/folder/{id}#{key}/file/{}",
+                            f.node_id
+                        ),
                         download_url: download_url.to_string(),
                         filename: f.name,
                         relative_dir: f.relative_dir,
@@ -846,9 +857,7 @@ impl SitePlugin for MegaPlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use aes::cipher::{
-        BlockCipherEncrypt, BlockModeEncrypt, StreamCipher as AesStreamCipher,
-    };
+    use aes::cipher::{BlockCipherEncrypt, BlockModeEncrypt, StreamCipher as AesStreamCipher};
     use ctr::Ctr64BE;
 
     fn encrypt_attr(name: &str, key: &[u8; 16]) -> String {
@@ -858,7 +867,9 @@ mod tests {
         buf[..payload.len()].copy_from_slice(payload.as_bytes());
         let iv = [0u8; 16];
         let enc = cbc::Encryptor::<Aes128>::new(key.into(), &iv.into());
-        let ct = enc.encrypt_padded::<NoPadding>(&mut buf, padded_len).unwrap();
+        let ct = enc
+            .encrypt_padded::<NoPadding>(&mut buf, padded_len)
+            .unwrap();
         MEGA_B64.encode(ct)
     }
 
@@ -1046,8 +1057,7 @@ mod tests {
         assert_eq!(one_file[0].relative_dir, None);
 
         // 4. Missing subfolder
-        let missing =
-            select_folder_files(&parsed, Some(&MegaFolderFilter::Folder("NOPE".into())));
+        let missing = select_folder_files(&parsed, Some(&MegaFolderFilter::Folder("NOPE".into())));
         assert!(matches!(missing, Err(PluginError::NotFound(_))));
     }
 
@@ -1076,7 +1086,10 @@ mod tests {
             .iter()
             .min_by_key(|l| l.size.unwrap_or(u64::MAX))
             .unwrap();
-        let resolved = plugin.resolve(&smallest.url, None, &ctx).await.expect("resolve failed");
+        let resolved = plugin
+            .resolve(&smallest.url, None, &ctx)
+            .await
+            .expect("resolve failed");
         assert_eq!(resolved.files.len(), 1);
         let rf = &resolved.files[0];
         assert!(rf.download_url.starts_with("https://"));

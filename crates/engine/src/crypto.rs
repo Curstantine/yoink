@@ -36,7 +36,8 @@ mod tests {
         let nonce = [0x22u8; 8];
         let dec = AesCtrDecryptor::new(key, nonce);
 
-        let plaintext = b"Hello Yoink! This is a multi-block AES-128-CTR resume test payload with odd offsets!";
+        let plaintext =
+            b"Hello Yoink! This is a multi-block AES-128-CTR resume test payload with odd offsets!";
         let mut full_ct = plaintext.to_vec();
         dec.decrypt_at(0, &mut full_ct); // CTR is symmetric
 

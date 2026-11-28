@@ -40,12 +40,7 @@ impl GofilePlugin {
         if let Some(user_token) = ctx.settings.get_str("api_token") {
             return Ok(user_token.to_string());
         }
-        if let Some(tok) = self
-            .cached_guest_token
-            .lock()
-            .ok()
-            .and_then(|g| g.clone())
-        {
+        if let Some(tok) = self.cached_guest_token.lock().ok().and_then(|g| g.clone()) {
             return Ok(tok);
         }
 
@@ -89,7 +84,9 @@ impl GofilePlugin {
         let status = val.get("status").and_then(Value::as_str).unwrap_or("");
         if status != "ok" {
             return match status {
-                "error-notFound" => Err(PluginError::NotFound(format!("Gofile content '{id}' not found"))),
+                "error-notFound" => Err(PluginError::NotFound(format!(
+                    "Gofile content '{id}' not found"
+                ))),
                 "error-passwordRequired" | "error-passwordWrong" => {
                     Err(PluginError::PasswordRequired)
                 }
@@ -170,7 +167,9 @@ impl SitePlugin for GofilePlugin {
         vec![SettingOption {
             key: "api_token".to_string(),
             label: "Account API Token (Optional)".to_string(),
-            description: Some("Leave empty to automatically use a temporary guest token.".to_string()),
+            description: Some(
+                "Leave empty to automatically use a temporary guest token.".to_string(),
+            ),
             kind: SettingKind::Text {
                 default: String::new(),
                 placeholder: Some("Gofile account token".to_string()),

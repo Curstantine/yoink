@@ -38,11 +38,7 @@ impl AppPaths {
                 .unwrap_or_else(|| p.data_dir().to_path_buf());
             (cfg, data, state)
         } else {
-            (
-                PathBuf::from("."),
-                PathBuf::from("."),
-                PathBuf::from("."),
-            )
+            (PathBuf::from("."), PathBuf::from("."), PathBuf::from("."))
         };
 
         let config_file = config_dir.join("config.toml");

@@ -25,36 +25,34 @@ pub fn view<'a>(
     .spacing(SIDEBAR_HEADER_SPACING)
     .padding(SIDEBAR_PADDING);
 
-    let nav_item = |tab: SettingsTab,
-                    icon_svg: &'static str,
-                    title: &'static str,
-                    subtitle: &'static str| {
-        let is_active = active_tab == tab;
-        let color = if is_active {
-            theme_cfg.primary
-        } else {
-            theme_cfg.text
-        };
+    let nav_item =
+        |tab: SettingsTab, icon_svg: &'static str, title: &'static str, subtitle: &'static str| {
+            let is_active = active_tab == tab;
+            let color = if is_active {
+                theme_cfg.primary
+            } else {
+                theme_cfg.text
+            };
 
-        button(
-            row![
-                icons::icon(icon_svg, 16.0, color),
-                Space::new().width(SPACE_LG),
-                column![
-                    text(font, title).size(font.px(13.0)).color(color),
-                    text(font, subtitle)
-                        .size(font.px(10.0))
-                        .color(theme_cfg.text_muted),
+            button(
+                row![
+                    icons::icon(icon_svg, 16.0, color),
+                    Space::new().width(SPACE_LG),
+                    column![
+                        text(font, title).size(font.px(13.0)).color(color),
+                        text(font, subtitle)
+                            .size(font.px(10.0))
+                            .color(theme_cfg.text_muted),
+                    ]
+                    .spacing(SIDEBAR_ITEM_SPACING),
                 ]
-                .spacing(SIDEBAR_ITEM_SPACING),
-            ]
-            .align_y(Alignment::Center),
-        )
-        .padding(SIDEBAR_PADDING)
-        .width(Length::Fill)
-        .style(styles::settings_nav_button(theme_cfg, is_active))
-        .on_press(Message::SelectSettingsTab(tab))
-    };
+                .align_y(Alignment::Center),
+            )
+            .padding(SIDEBAR_PADDING)
+            .width(Length::Fill)
+            .style(styles::settings_nav_button(theme_cfg, is_active))
+            .on_press(Message::SelectSettingsTab(tab))
+        };
 
     let update_section = updates::view_update_section(theme_cfg, font, update_status);
 

@@ -21,16 +21,9 @@ pub enum ViewTab {
 }
 
 impl ViewTab {
-    pub const NAV_TABS: [ViewTab; 2] = [
-        ViewTab::Downloads,
-        ViewTab::LinkGrabber,
-    ];
+    pub const NAV_TABS: [ViewTab; 2] = [ViewTab::Downloads, ViewTab::LinkGrabber];
 
-    pub const ALL: [ViewTab; 3] = [
-        ViewTab::Downloads,
-        ViewTab::LinkGrabber,
-        ViewTab::Settings,
-    ];
+    pub const ALL: [ViewTab; 3] = [ViewTab::Downloads, ViewTab::LinkGrabber, ViewTab::Settings];
 
     pub fn label(self) -> &'static str {
         match self {

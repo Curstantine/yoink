@@ -9,8 +9,15 @@ use yoink_plugin_sdk::{
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GithubTarget {
-    LatestRelease { owner: String, repo: String },
-    TagRelease { owner: String, repo: String, tag: String },
+    LatestRelease {
+        owner: String,
+        repo: String,
+    },
+    TagRelease {
+        owner: String,
+        repo: String,
+        tag: String,
+    },
     DirectAsset(String),
     RawBlob(String),
 }
@@ -24,17 +31,16 @@ impl Default for GithubPlugin {
 }
 
 pub fn parse_github_url(url: &str) -> Option<GithubTarget> {
-    if let Ok(re) = Regex::new(
-        r"(?i)^https?://github\.com/([^/]+)/([^/]+)/releases/download/([^/]+)/(.+)$",
-    ) {
+    if let Ok(re) =
+        Regex::new(r"(?i)^https?://github\.com/([^/]+)/([^/]+)/releases/download/([^/]+)/(.+)$")
+    {
         if re.is_match(url) {
             return Some(GithubTarget::DirectAsset(url.to_string()));
         }
     }
 
-    if let Ok(re) = Regex::new(
-        r"(?i)^https?://github\.com/([^/]+)/([^/]+)/releases/tag/([^/?#]+)",
-    ) {
+    if let Ok(re) = Regex::new(r"(?i)^https?://github\.com/([^/]+)/([^/]+)/releases/tag/([^/?#]+)")
+    {
         if let Some(c) = re.captures(url) {
             return Some(GithubTarget::TagRelease {
                 owner: c[1].to_string(),
@@ -44,9 +50,9 @@ pub fn parse_github_url(url: &str) -> Option<GithubTarget> {
         }
     }
 
-    if let Ok(re) = Regex::new(
-        r"(?i)^https?://github\.com/([^/]+)/([^/]+)/releases(?:/latest)?/?(?:[?#].*)?$",
-    ) {
+    if let Ok(re) =
+        Regex::new(r"(?i)^https?://github\.com/([^/]+)/([^/]+)/releases(?:/latest)?/?(?:[?#].*)?$")
+    {
         if let Some(c) = re.captures(url) {
             return Some(GithubTarget::LatestRelease {
                 owner: c[1].to_string(),
@@ -55,9 +61,7 @@ pub fn parse_github_url(url: &str) -> Option<GithubTarget> {
         }
     }
 
-    if let Ok(re) =
-        Regex::new(r"(?i)^https?://github\.com/([^/]+)/([^/]+)/blob/([^/]+)/(.+)$")
-    {
+    if let Ok(re) = Regex::new(r"(?i)^https?://github\.com/([^/]+)/([^/]+)/blob/([^/]+)/(.+)$") {
         if let Some(c) = re.captures(url) {
             let raw = format!(
                 "https://raw.githubusercontent.com/{}/{}/{}/{}",
@@ -67,7 +71,10 @@ pub fn parse_github_url(url: &str) -> Option<GithubTarget> {
         }
     }
 
-    if url.to_ascii_lowercase().starts_with("https://raw.githubusercontent.com/") {
+    if url
+        .to_ascii_lowercase()
+        .starts_with("https://raw.githubusercontent.com/")
+    {
         return Some(GithubTarget::RawBlob(url.to_string()));
     }
 
@@ -138,7 +145,9 @@ impl SitePlugin for GithubPlugin {
         vec![SettingOption {
             key: "token".to_string(),
             label: "Personal Access Token (Optional)".to_string(),
-            description: Some("Increases GitHub API rate limits and allows private repo access.".to_string()),
+            description: Some(
+                "Increases GitHub API rate limits and allows private repo access.".to_string(),
+            ),
             kind: SettingKind::Text {
                 default: String::new(),
                 placeholder: Some("ghp_...".to_string()),
@@ -161,7 +170,10 @@ impl SitePlugin for GithubPlugin {
         match target {
             GithubTarget::LatestRelease { owner, repo } => {
                 let api = format!("https://api.github.com/repos/{owner}/{repo}/releases/latest");
-                let mut req = ctx.client.get(api).header("User-Agent", "Yoink-Downloader/0.1");
+                let mut req = ctx
+                    .client
+                    .get(api)
+                    .header("User-Agent", "Yoink-Downloader/0.1");
                 if let Some(pat) = ctx.settings.get_str("token") {
                     req = req.bearer_auth(pat);
                 }
@@ -177,7 +189,10 @@ impl SitePlugin for GithubPlugin {
                 let val: Value = resp.json().await?;
                 let files = parse_release_assets(&val, ctx);
                 let total: u64 = files.iter().filter_map(|f| f.size).sum();
-                let tag = val.get("tag_name").and_then(Value::as_str).unwrap_or("latest");
+                let tag = val
+                    .get("tag_name")
+                    .and_then(Value::as_str)
+                    .unwrap_or("latest");
                 Ok(LinkCheckResult {
                     status: LinkStatus::Online,
                     filename: Some(format!("{repo} {tag} ({} assets)", files.len())),
@@ -188,7 +203,10 @@ impl SitePlugin for GithubPlugin {
             GithubTarget::TagRelease { owner, repo, tag } => {
                 let api =
                     format!("https://api.github.com/repos/{owner}/{repo}/releases/tags/{tag}");
-                let mut req = ctx.client.get(api).header("User-Agent", "Yoink-Downloader/0.1");
+                let mut req = ctx
+                    .client
+                    .get(api)
+                    .header("User-Agent", "Yoink-Downloader/0.1");
                 if let Some(pat) = ctx.settings.get_str("token") {
                     req = req.bearer_auth(pat);
                 }
@@ -241,7 +259,10 @@ impl SitePlugin for GithubPlugin {
         match target {
             GithubTarget::LatestRelease { owner, repo } => {
                 let api = format!("https://api.github.com/repos/{owner}/{repo}/releases/latest");
-                let mut req = ctx.client.get(api).header("User-Agent", "Yoink-Downloader/0.1");
+                let mut req = ctx
+                    .client
+                    .get(api)
+                    .header("User-Agent", "Yoink-Downloader/0.1");
                 if let Some(pat) = ctx.settings.get_str("token") {
                     req = req.bearer_auth(pat);
                 }
@@ -250,7 +271,10 @@ impl SitePlugin for GithubPlugin {
                 if files.is_empty() {
                     return Err(PluginError::NotFound("Release has no assets".into()));
                 }
-                let tag = val.get("tag_name").and_then(Value::as_str).unwrap_or("latest");
+                let tag = val
+                    .get("tag_name")
+                    .and_then(Value::as_str)
+                    .unwrap_or("latest");
                 Ok(ResolvedResult {
                     package_name: Some(format!("{repo}-{tag}")),
                     files,
@@ -259,7 +283,10 @@ impl SitePlugin for GithubPlugin {
             GithubTarget::TagRelease { owner, repo, tag } => {
                 let api =
                     format!("https://api.github.com/repos/{owner}/{repo}/releases/tags/{tag}");
-                let mut req = ctx.client.get(api).header("User-Agent", "Yoink-Downloader/0.1");
+                let mut req = ctx
+                    .client
+                    .get(api)
+                    .header("User-Agent", "Yoink-Downloader/0.1");
                 if let Some(pat) = ctx.settings.get_str("token") {
                     req = req.bearer_auth(pat);
                 }

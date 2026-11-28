@@ -65,7 +65,9 @@ impl SitePlugin for PixeldrainPlugin {
         vec![SettingOption {
             key: "api_key".to_string(),
             label: "Pixeldrain API Key (Optional)".to_string(),
-            description: Some("Optional Patreon/pro API key for bypassing speed or quota limits.".to_string()),
+            description: Some(
+                "Optional Patreon/pro API key for bypassing speed or quota limits.".to_string(),
+            ),
             kind: SettingKind::Text {
                 default: String::new(),
                 placeholder: Some("Pixeldrain API key".to_string()),
@@ -142,7 +144,11 @@ impl SitePlugin for PixeldrainPlugin {
                 let total: u64 = val
                     .get("files")
                     .and_then(Value::as_array)
-                    .map(|arr| arr.iter().filter_map(|f| f.get("size").and_then(Value::as_u64)).sum())
+                    .map(|arr| {
+                        arr.iter()
+                            .filter_map(|f| f.get("size").and_then(Value::as_u64))
+                            .sum()
+                    })
                     .unwrap_or(0);
                 Ok(LinkCheckResult {
                     status: LinkStatus::Online,

@@ -111,7 +111,9 @@ pub fn view<'a>(
             col = col.push(
                 container(
                     row![
-                        text(font, ts).size(font.px(11.0)).color(theme_cfg.text_muted),
+                        text(font, ts)
+                            .size(font.px(11.0))
+                            .color(theme_cfg.text_muted),
                         badge(theme_cfg, font, lvl_label, lvl_color),
                         text(font, format!("[{}]", entry.source))
                             .size(font.px(11.0))

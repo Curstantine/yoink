@@ -103,15 +103,13 @@ pub fn view_update_section<'a>(
             ]
             .align_y(Alignment::Center);
 
-            section = section
-                .push(error_row.boxed())
-                .push(primary_action_button(
-                    theme_cfg,
-                    font,
-                    icons::REFRESH_SVG,
-                    "Check for updates",
-                    Message::CheckForUpdates,
-                ));
+            section = section.push(error_row.boxed()).push(primary_action_button(
+                theme_cfg,
+                font,
+                icons::REFRESH_SVG,
+                "Check for updates",
+                Message::CheckForUpdates,
+            ));
         }
     }
 

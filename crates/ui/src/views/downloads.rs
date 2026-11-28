@@ -1,6 +1,4 @@
-use iced::widget::{
-    column, container, mouse_area, row, scrollable, text_input, Space, Widget,
-};
+use iced::widget::{column, container, mouse_area, row, scrollable, text_input, Space, Widget};
 use iced::{Alignment, Color, Element, Length, Padding};
 
 use crate::message::Message;
@@ -53,9 +51,7 @@ pub fn view<'a>(
         button(
             row![
                 icons::icon(icons::STOP_SVG, 13.0, theme_cfg.text),
-                text(font, "Stop")
-                    .size(font.px(11.5))
-                    .color(theme_cfg.text),
+                text(font, "Stop").size(font.px(11.5)).color(theme_cfg.text),
             ]
             .spacing(5)
             .align_y(Alignment::Center),
@@ -240,11 +236,13 @@ pub fn view<'a>(
             .width(Length::Fill)
             .style(styles::package_row_container(theme_cfg, false)),
         )
-        .on_right_press(Message::OpenContextMenu(ContextMenuTarget::DownloadPackage {
-            id: pkg.id,
-            name: pkg.name.clone(),
-            save_dir: pkg.save_dir.clone(),
-        }))
+        .on_right_press(Message::OpenContextMenu(
+            ContextMenuTarget::DownloadPackage {
+                id: pkg.id,
+                name: pkg.name.clone(),
+                save_dir: pkg.save_dir.clone(),
+            },
+        ))
         .boxed();
 
         let mut pkg_block = column![pkg_header].spacing(3);
@@ -429,8 +427,7 @@ fn render_item_row<'a>(
         item.status,
         DownloadStatus::Completed | DownloadStatus::Extracted
     );
-    let is_archive =
-        extractor::detect_archive(std::path::Path::new(&item.filename)).is_some();
+    let is_archive = extractor::detect_archive(std::path::Path::new(&item.filename)).is_some();
 
     mouse_area(row_content)
         .on_right_press(Message::OpenContextMenu(ContextMenuTarget::DownloadItem {

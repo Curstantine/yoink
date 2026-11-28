@@ -162,7 +162,10 @@ impl DownloadDatabase {
     pub async fn delete_package(&self, package_id: Uuid) -> Result<(), DbError> {
         let id_str = package_id.to_string();
         self.conn
-            .execute("DELETE FROM downloads WHERE package_id = ?1", (id_str.clone(),))
+            .execute(
+                "DELETE FROM downloads WHERE package_id = ?1",
+                (id_str.clone(),),
+            )
             .await?;
         self.conn
             .execute("DELETE FROM packages WHERE id = ?1", (id_str,))
@@ -348,7 +351,12 @@ impl DownloadDatabase {
             let mut status: DownloadStatus =
                 serde_json::from_str(&status_json).unwrap_or(DownloadStatus::Queued);
             // Active downloads interrupted by app exit resume in Paused state.
-            if matches!(status, DownloadStatus::Downloading | DownloadStatus::Resolving | DownloadStatus::Extracting) {
+            if matches!(
+                status,
+                DownloadStatus::Downloading
+                    | DownloadStatus::Resolving
+                    | DownloadStatus::Extracting
+            ) {
                 status = DownloadStatus::Paused;
             }
 

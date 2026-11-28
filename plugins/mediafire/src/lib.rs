@@ -52,17 +52,13 @@ pub fn extract_mediafire_direct_url(html: &str) -> Option<String> {
         }
     }
 
-    if let Ok(re_href) =
-        Regex::new(r#"(?s)id="downloadButton"[^>]*href="(https?://[^"]+)""#)
-    {
+    if let Ok(re_href) = Regex::new(r#"(?s)id="downloadButton"[^>]*href="(https?://[^"]+)""#) {
         if let Some(caps) = re_href.captures(html) {
             return Some(caps[1].to_string());
         }
     }
 
-    if let Ok(re_alt) =
-        Regex::new(r#"href="(https?://download[0-9]*\.mediafire\.com/[^"]+)""#)
-    {
+    if let Ok(re_alt) = Regex::new(r#"href="(https?://download[0-9]*\.mediafire\.com/[^"]+)""#) {
         if let Some(caps) = re_alt.captures(html) {
             return Some(caps[1].to_string());
         }
@@ -73,8 +69,7 @@ pub fn extract_mediafire_direct_url(html: &str) -> Option<String> {
 
 fn extract_title_filename(html: &str) -> Option<String> {
     let re = Regex::new(r#"(?s)<div class="dl-btn-label"[^>]*title="([^"]+)""#).ok()?;
-    re.captures(html)
-        .map(|c| sanitize_filename(&c[1]))
+    re.captures(html).map(|c| sanitize_filename(&c[1]))
 }
 
 #[async_trait]

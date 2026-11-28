@@ -126,10 +126,7 @@ pub fn badge<'a, M: 'a>(
     color: Color,
 ) -> Element<'a, M> {
     let font = font.into();
-    let bg = Color {
-        a: 0.14,
-        ..color
-    };
+    let bg = Color { a: 0.14, ..color };
     container(text(font, label).size(font.px(10.0)).color(color))
         .padding([2, 6])
         .style(move |_| container::Style {

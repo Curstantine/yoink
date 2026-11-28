@@ -70,14 +70,15 @@ impl TitlebarView {
             .spacing(6)
             .align_y(Alignment::Center);
 
-            let tab_container = container(tab_inner)
-                .padding([5, 10])
-                .style(styles::header_tab_container(
-                    theme_cfg,
-                    is_selected,
-                    is_hovered,
-                    false,
-                ));
+            let tab_container =
+                container(tab_inner)
+                    .padding([5, 10])
+                    .style(styles::header_tab_container(
+                        theme_cfg,
+                        is_selected,
+                        is_hovered,
+                        false,
+                    ));
 
             let btn = mouse_area(tab_container)
                 .on_press(Message::SelectTab(tab))
@@ -102,10 +103,13 @@ impl TitlebarView {
         .on_press(Message::SelectTab(ViewTab::Settings));
 
         if custom_titlebar {
-            let drag_space =
-                mouse_area(Space::new().width(Length::Fill).height(Length::Fixed(TITLEBAR_HEIGHT)))
-                    .on_press(Message::TitlebarPressed)
-                    .on_right_press(Message::WindowShowSystemMenu);
+            let drag_space = mouse_area(
+                Space::new()
+                    .width(Length::Fill)
+                    .height(Length::Fixed(TITLEBAR_HEIGHT)),
+            )
+            .on_press(Message::TitlebarPressed)
+            .on_right_press(Message::WindowShowSystemMenu);
             nav_row = nav_row.push(drag_space.boxed());
             nav_row = nav_row.push(settings_btn.boxed());
             nav_row = nav_row.push(window_controls_row(theme_cfg, is_maximized, is_focused));

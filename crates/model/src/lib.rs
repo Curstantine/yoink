@@ -19,10 +19,7 @@ pub enum DownloadStatus {
 
 impl DownloadStatus {
     pub fn is_active(&self) -> bool {
-        matches!(
-            self,
-            Self::Resolving | Self::Downloading | Self::Extracting
-        )
+        matches!(self, Self::Resolving | Self::Downloading | Self::Extracting)
     }
 
     pub fn is_finished(&self) -> bool {
@@ -77,7 +74,9 @@ impl LinkStatus {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, Default)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, Default,
+)]
 pub enum Priority {
     Low = 0,
     #[default]
@@ -154,7 +153,9 @@ pub enum ChecksumStatus {
     NotChecked,
     Verifying,
     Matched,
-    Mismatch { actual_hex: String },
+    Mismatch {
+        actual_hex: String,
+    },
     Error(String),
 }
 
@@ -673,7 +674,10 @@ impl DownloadFilter {
             Self::Queued => matches!(status, DownloadStatus::Queued),
             Self::Paused => matches!(status, DownloadStatus::Paused),
             Self::Completed => status.is_finished(),
-            Self::Failed => matches!(status, DownloadStatus::Failed(_) | DownloadStatus::Cancelled),
+            Self::Failed => matches!(
+                status,
+                DownloadStatus::Failed(_) | DownloadStatus::Cancelled
+            ),
         }
     }
 }

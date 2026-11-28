@@ -77,13 +77,11 @@ impl SitePlugin for CustomTomlPlugin {
             req = req.header(k.as_str(), v.as_str());
         }
         let resp = req.send().await?;
-        let filename = Url::parse(url)
-            .ok()
-            .and_then(|u| {
-                u.path_segments()
-                    .and_then(|mut s| s.rfind(|p| !p.is_empty()))
-                    .map(sanitize_filename)
-            });
+        let filename = Url::parse(url).ok().and_then(|u| {
+            u.path_segments()
+                .and_then(|mut s| s.rfind(|p| !p.is_empty()))
+                .map(sanitize_filename)
+        });
         Ok(LinkCheckResult {
             status: if resp.status().is_success() {
                 LinkStatus::Online
@@ -154,10 +152,7 @@ impl Default for PluginManager {
 }
 
 impl PluginManager {
-    pub fn new(
-        proxy: &ProxyConfig,
-        configs: &BTreeMap<String, PluginConfigEntry>,
-    ) -> Self {
+    pub fn new(proxy: &ProxyConfig, configs: &BTreeMap<String, PluginConfigEntry>) -> Self {
         let mut list: Vec<RegisteredPlugin> = vec![
             RegisteredPlugin {
                 plugin: Arc::new(yoink_plugin_mega::MegaPlugin::default()),
@@ -329,14 +324,10 @@ impl PluginManager {
     }
 
     pub fn is_folder_url(&self, url: &str) -> bool {
-        self.match_plugin(url)
-            .is_some_and(|p| p.is_folder_url(url))
+        self.match_plugin(url).is_some_and(|p| p.is_folder_url(url))
     }
 
-    pub async fn crawl_url(
-        &self,
-        url: &str,
-    ) -> Result<(PluginMeta, CrawlResult), PluginError> {
+    pub async fn crawl_url(&self, url: &str) -> Result<(PluginMeta, CrawlResult), PluginError> {
         let plugin = self
             .match_plugin(url)
             .ok_or_else(|| PluginError::InvalidUrl(format!("No enabled plugin handles {url}")))?;
@@ -432,10 +423,7 @@ mod tests {
         let urls = extract_urls_from_text(text);
         assert_eq!(
             urls,
-            vec![
-                "https://mega.nz/file/abc#xyz",
-                "https://gofile.io/d/12345"
-            ]
+            vec!["https://mega.nz/file/abc#xyz", "https://gofile.io/d/12345"]
         );
 
         let mgr = PluginManager::default();

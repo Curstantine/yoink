@@ -6,9 +6,9 @@ mod message;
 mod tray;
 mod views;
 
+use app::App;
 use iced::Size;
 use tracing::info;
-use app::App;
 
 use config::{AppConfig, AppState};
 

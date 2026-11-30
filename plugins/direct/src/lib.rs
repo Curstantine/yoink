@@ -1,7 +1,7 @@
 use async_trait::async_trait;
-use model::{sanitize_filename, LinkStatus, StreamCipher};
+use model::{LinkStatus, StreamCipher, sanitize_filename};
 use reqwest::header::{
-    HeaderMap, ACCEPT_RANGES, CONTENT_DISPOSITION, CONTENT_LENGTH, CONTENT_RANGE,
+    ACCEPT_RANGES, CONTENT_DISPOSITION, CONTENT_LENGTH, CONTENT_RANGE, HeaderMap,
 };
 use url::Url;
 use yoink_plugin_sdk::{
@@ -51,14 +51,14 @@ fn percent_decode(input: &str) -> String {
     let raw = input.as_bytes();
     let mut i = 0;
     while i < raw.len() {
-        if raw[i] == b'%' && i + 2 < raw.len() {
-            if let Ok(hex_str) = std::str::from_utf8(&raw[i + 1..i + 3]) {
-                if let Ok(val) = u8::from_str_radix(hex_str, 16) {
-                    bytes.push(val);
-                    i += 3;
-                    continue;
-                }
-            }
+        if raw[i] == b'%'
+            && i + 2 < raw.len()
+            && let Ok(hex_str) = std::str::from_utf8(&raw[i + 1..i + 3])
+            && let Ok(val) = u8::from_str_radix(hex_str, 16)
+        {
+            bytes.push(val);
+            i += 3;
+            continue;
         }
         bytes.push(raw[i]);
         i += 1;
@@ -68,11 +68,11 @@ fn percent_decode(input: &str) -> String {
 
 pub fn filename_from_url(url_str: &str) -> String {
     if let Ok(parsed) = Url::parse(url_str) {
-        if let Some(mut segments) = parsed.path_segments() {
-            if let Some(last) = segments.rfind(|s| !s.is_empty()) {
-                let decoded = percent_decode(last);
-                return sanitize_filename(&decoded);
-            }
+        if let Some(mut segments) = parsed.path_segments()
+            && let Some(last) = segments.rfind(|s| !s.is_empty())
+        {
+            let decoded = percent_decode(last);
+            return sanitize_filename(&decoded);
         }
         if let Some(host) = parsed.host_str() {
             return sanitize_filename(&format!("{host}.bin"));

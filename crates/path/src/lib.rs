@@ -107,30 +107,30 @@ pub fn default_downloads_dir() -> &'static Path {
 }
 
 pub fn bundled_themes_dir() -> Option<PathBuf> {
-    if let Ok(exe_path) = std::env::current_exe() {
-        if let Some(exe_dir) = exe_path.parent() {
-            #[cfg(windows)]
-            {
-                let candidate = exe_dir.join("./themes");
-                if candidate.is_dir() {
-                    return Some(candidate);
-                }
+    if let Ok(exe_path) = std::env::current_exe()
+        && let Some(exe_dir) = exe_path.parent()
+    {
+        #[cfg(windows)]
+        {
+            let candidate = exe_dir.join("./themes");
+            if candidate.is_dir() {
+                return Some(candidate);
             }
+        }
 
-            #[cfg(target_os = "macos")]
-            {
-                let candidate = exe_dir.join("../Resources/themes");
-                if candidate.is_dir() {
-                    return Some(candidate);
-                }
+        #[cfg(target_os = "macos")]
+        {
+            let candidate = exe_dir.join("../Resources/themes");
+            if candidate.is_dir() {
+                return Some(candidate);
             }
+        }
 
-            #[cfg(not(any(windows, target_os = "macos")))]
-            {
-                let candidate = exe_dir.join("../share/yoink/themes");
-                if candidate.is_dir() {
-                    return Some(candidate);
-                }
+        #[cfg(not(any(windows, target_os = "macos")))]
+        {
+            let candidate = exe_dir.join("../share/yoink/themes");
+            if candidate.is_dir() {
+                return Some(candidate);
             }
         }
     }

@@ -1,4 +1,4 @@
-use iced::widget::{column, pick_list, row, text_input, toggler, Widget};
+use iced::widget::{Widget, column, pick_list, row, text_input, toggler};
 use iced::{Element, Length};
 
 use crate::message::Message;

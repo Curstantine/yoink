@@ -184,12 +184,12 @@ impl AppConfig {
     }
 
     pub fn load_from_path(p: &Path) -> Self {
-        if p.exists() {
-            if let Ok(content) = std::fs::read_to_string(p) {
-                match toml::from_str::<Self>(&content) {
-                    Ok(cfg) => return cfg,
-                    Err(e) => error!("Failed to parse config.toml: {e}"),
-                }
+        if p.exists()
+            && let Ok(content) = std::fs::read_to_string(p)
+        {
+            match toml::from_str::<Self>(&content) {
+                Ok(cfg) => return cfg,
+                Err(e) => error!("Failed to parse config.toml: {e}"),
             }
         }
         Self::default()
@@ -259,16 +259,16 @@ impl AppState {
     }
 
     pub fn load_from_path(p: &Path) -> Self {
-        if p.exists() {
-            if let Ok(content) = std::fs::read_to_string(p) {
-                match toml::from_str::<Self>(&content) {
-                    Ok(mut st) => {
-                        st.window_width = st.window_width.max(WINDOW_MIN_WIDTH);
-                        st.window_height = st.window_height.max(WINDOW_MIN_HEIGHT);
-                        return st;
-                    }
-                    Err(e) => error!("Failed to parse state.toml: {e}"),
+        if p.exists()
+            && let Ok(content) = std::fs::read_to_string(p)
+        {
+            match toml::from_str::<Self>(&content) {
+                Ok(mut st) => {
+                    st.window_width = st.window_width.max(WINDOW_MIN_WIDTH);
+                    st.window_height = st.window_height.max(WINDOW_MIN_HEIGHT);
+                    return st;
                 }
+                Err(e) => error!("Failed to parse state.toml: {e}"),
             }
         }
         Self::default()

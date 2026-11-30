@@ -1,13 +1,13 @@
 use std::path::Path;
 
-use iced::widget::{column, container, mouse_area, row, scrollable, text_input, Space, Widget};
+use iced::widget::{Space, Widget, column, container, mouse_area, row, scrollable, text_input};
 use iced::{Alignment, Background, Border, Element, Length, Padding};
 
 use crate::message::Message;
 use component::{
-    badge, button, empty_state, icons, square_icon_button, styles, text, ContextMenuTarget,
+    ContextMenuTarget, badge, button, empty_state, icons, square_icon_button, styles, text,
 };
-use model::{format_bytes, GrabbedPackage, LinkStatus};
+use model::{GrabbedPackage, LinkStatus, format_bytes};
 use theme::ThemeConfig;
 
 pub fn view<'a>(

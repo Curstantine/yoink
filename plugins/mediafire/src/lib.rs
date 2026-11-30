@@ -1,7 +1,7 @@
 use async_trait::async_trait;
-use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
-use model::{sanitize_filename, LinkStatus, StreamCipher};
+use base64::engine::general_purpose::STANDARD;
+use model::{LinkStatus, StreamCipher, sanitize_filename};
 use regex::Regex;
 use serde_json::Value;
 use yoink_plugin_sdk::{
@@ -40,28 +40,25 @@ pub fn parse_mediafire_url(url: &str) -> Option<MediafireTarget> {
 }
 
 pub fn extract_mediafire_direct_url(html: &str) -> Option<String> {
-    if let Ok(re_scrambled) = Regex::new(r#"data-scrambled-url="([^"]+)""#) {
-        if let Some(caps) = re_scrambled.captures(html) {
-            if let Ok(bytes) = STANDARD.decode(&caps[1]) {
-                if let Ok(decoded) = String::from_utf8(bytes) {
-                    if decoded.starts_with("http") {
-                        return Some(decoded);
-                    }
-                }
-            }
-        }
+    if let Ok(re_scrambled) = Regex::new(r#"data-scrambled-url="([^"]+)""#)
+        && let Some(caps) = re_scrambled.captures(html)
+        && let Ok(bytes) = STANDARD.decode(&caps[1])
+        && let Ok(decoded) = String::from_utf8(bytes)
+        && decoded.starts_with("http")
+    {
+        return Some(decoded);
     }
 
-    if let Ok(re_href) = Regex::new(r#"(?s)id="downloadButton"[^>]*href="(https?://[^"]+)""#) {
-        if let Some(caps) = re_href.captures(html) {
-            return Some(caps[1].to_string());
-        }
+    if let Ok(re_href) = Regex::new(r#"(?s)id="downloadButton"[^>]*href="(https?://[^"]+)""#)
+        && let Some(caps) = re_href.captures(html)
+    {
+        return Some(caps[1].to_string());
     }
 
-    if let Ok(re_alt) = Regex::new(r#"href="(https?://download[0-9]*\.mediafire\.com/[^"]+)""#) {
-        if let Some(caps) = re_alt.captures(html) {
-            return Some(caps[1].to_string());
-        }
+    if let Ok(re_alt) = Regex::new(r#"href="(https?://download[0-9]*\.mediafire\.com/[^"]+)""#)
+        && let Some(caps) = re_alt.captures(html)
+    {
+        return Some(caps[1].to_string());
     }
 
     None
@@ -243,29 +240,29 @@ impl SitePlugin for MediafirePlugin {
                         continue;
                     };
                     let page_url = format!("https://www.mediafire.com/file/{qk}/");
-                    if let Ok(html) = ctx.client.get(&page_url).send().await?.text().await {
-                        if let Some(direct_url) = extract_mediafire_direct_url(&html) {
-                            let filename = item
-                                .get("filename")
-                                .and_then(Value::as_str)
-                                .map(sanitize_filename)
-                                .unwrap_or_else(|| format!("{qk}.bin"));
-                            let size = item
-                                .get("size")
-                                .and_then(|v| v.as_u64().or_else(|| v.as_str()?.parse().ok()));
-                            files.push(ResolvedFile {
-                                original_url: page_url,
-                                download_url: direct_url,
-                                filename,
-                                relative_dir: None,
-                                size,
-                                headers: Vec::new(),
-                                cipher: StreamCipher::None,
-                                checksum: None,
-                                mirror_urls: Vec::new(),
-                                supports_resume: true,
-                            });
-                        }
+                    if let Ok(html) = ctx.client.get(&page_url).send().await?.text().await
+                        && let Some(direct_url) = extract_mediafire_direct_url(&html)
+                    {
+                        let filename = item
+                            .get("filename")
+                            .and_then(Value::as_str)
+                            .map(sanitize_filename)
+                            .unwrap_or_else(|| format!("{qk}.bin"));
+                        let size = item
+                            .get("size")
+                            .and_then(|v| v.as_u64().or_else(|| v.as_str()?.parse().ok()));
+                        files.push(ResolvedFile {
+                            original_url: page_url,
+                            download_url: direct_url,
+                            filename,
+                            relative_dir: None,
+                            size,
+                            headers: Vec::new(),
+                            cipher: StreamCipher::None,
+                            checksum: None,
+                            mirror_urls: Vec::new(),
+                            supports_resume: true,
+                        });
                     }
                 }
                 if files.is_empty() {

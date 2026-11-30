@@ -4,7 +4,7 @@ use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use model::{sanitize_filename, LinkStatus, ProxyConfig, ProxyMode, StreamCipher};
+use model::{LinkStatus, ProxyConfig, ProxyMode, StreamCipher, sanitize_filename};
 use regex::Regex;
 use reqwest::Proxy;
 use serde::Deserialize;
@@ -364,10 +364,10 @@ pub fn build_http_client(proxy: &ProxyConfig) -> reqwest::Client {
         };
         let proxy_url = format!("{scheme}://{}:{}", proxy.host.trim(), proxy.port);
         if let Ok(mut p) = Proxy::all(&proxy_url) {
-            if let (Some(u), Some(pw)) = (&proxy.username, &proxy.password) {
-                if !u.is_empty() {
-                    p = p.basic_auth(u, pw);
-                }
+            if let (Some(u), Some(pw)) = (&proxy.username, &proxy.password)
+                && !u.is_empty()
+            {
+                p = p.basic_auth(u, pw);
             }
             builder = builder.proxy(p);
         }

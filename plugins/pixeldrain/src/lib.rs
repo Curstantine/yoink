@@ -1,7 +1,7 @@
 use async_trait::async_trait;
-use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
-use model::{sanitize_filename, ChecksumAlgorithm, ChecksumSpec, LinkStatus, StreamCipher};
+use base64::engine::general_purpose::STANDARD;
+use model::{ChecksumAlgorithm, ChecksumSpec, LinkStatus, StreamCipher, sanitize_filename};
 use regex::Regex;
 use serde_json::Value;
 use yoink_plugin_sdk::{

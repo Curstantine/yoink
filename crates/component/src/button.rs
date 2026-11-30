@@ -1,7 +1,6 @@
 use iced::advanced::{
-    layout, mouse, overlay, renderer,
-    widget::{tree, Meta, Operation, Tree},
-    Layout, Shell, Widget,
+    Layout, Shell, Widget, layout, mouse, overlay, renderer,
+    widget::{Meta, Operation, Tree, tree},
 };
 pub use iced::widget::button::{Catalog, Status, Style, StyleFn};
 use iced::{Element, Event, Length, Padding, Rectangle, Size, Vector};

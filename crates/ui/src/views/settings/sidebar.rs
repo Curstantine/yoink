@@ -1,4 +1,4 @@
-use iced::widget::{column, container, row, Space, Widget};
+use iced::widget::{Space, Widget, column, container, row};
 use iced::{Alignment, Element, Length};
 
 use crate::message::Message;

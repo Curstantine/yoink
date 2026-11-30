@@ -1,12 +1,12 @@
 use std::path::PathBuf;
 
 use chrono::{DateTime, Local};
-use iced::widget::{column, container, row, Space, Widget};
+use iced::widget::{Space, Widget, column, container, row};
 use iced::{Alignment, Border, Element, Length};
 
 use crate::message::Message;
 use component::{self, badge, button, chip, icons, styles, text};
-use model::{format_bytes, LogEntry, LogLevel};
+use model::{LogEntry, LogLevel, format_bytes};
 use theme::ThemeConfig;
 
 use super::*;

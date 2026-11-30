@@ -3,8 +3,8 @@
 use app::App;
 use config::{AppConfig, AppState};
 use iced::{
-    window::{self, Position},
     Size,
+    window::{self, Position},
 };
 use tracing::info;
 

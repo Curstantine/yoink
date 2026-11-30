@@ -9,8 +9,8 @@ use config::AppConfig;
 use db::DownloadDatabase;
 use futures_util::StreamExt;
 use model::{
-    part_file_path, sanitize_filename, ChecksumStatus, ChunkState, ConflictPolicy, DownloadItem,
-    DownloadStatus, ExtractStatus, HistoryEntry, LogLevel, StreamCipher,
+    ChecksumStatus, ChunkState, ConflictPolicy, DownloadItem, DownloadStatus, ExtractStatus,
+    HistoryEntry, LogLevel, StreamCipher, part_file_path, sanitize_filename,
 };
 use plugin::PluginManager;
 use tokio::sync::mpsc;
@@ -18,10 +18,10 @@ use tokio_util::sync::CancellationToken;
 use tracing::info;
 use uuid::Uuid;
 
+use crate::EngineEvent;
 use crate::checksum::verify_file_checksum;
 use crate::crypto::AesCtrDecryptor;
 use crate::speed_limiter::SpeedLimiter;
-use crate::EngineEvent;
 
 const MIN_CHUNK_SPLIT_BYTES: u64 = 1_048_576; // 1 MiB
 
@@ -248,10 +248,10 @@ pub async fn run_download_item(
                 if !first.filename.is_empty() {
                     item.filename = sanitize_filename(&first.filename);
                 }
-                if let Some(ref rel) = first.relative_dir {
-                    if !rel.as_os_str().is_empty() {
-                        item.save_dir = item.save_dir.join(rel);
-                    }
+                if let Some(ref rel) = first.relative_dir
+                    && !rel.as_os_str().is_empty()
+                {
+                    item.save_dir = item.save_dir.join(rel);
                 }
                 if first.size.is_some() {
                     item.total_bytes = first.size;
@@ -638,13 +638,12 @@ pub async fn run_download_item(
         return WorkerOutcome::Completed(item);
     };
 
-    if final_path != dest_path {
-        if let Some(name) = final_path
+    if final_path != dest_path
+        && let Some(name) = final_path
             .file_name()
             .map(|s| s.to_string_lossy().into_owned())
-        {
-            item.filename = name;
-        }
+    {
+        item.filename = name;
     }
     if final_path.exists() && cfg.conflict_policy == ConflictPolicy::Overwrite {
         let _ = fs::remove_file(&final_path);

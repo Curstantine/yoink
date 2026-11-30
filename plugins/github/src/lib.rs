@@ -1,5 +1,5 @@
 use async_trait::async_trait;
-use model::{sanitize_filename, LinkStatus, StreamCipher};
+use model::{LinkStatus, StreamCipher, sanitize_filename};
 use regex::Regex;
 use serde_json::Value;
 use yoink_plugin_sdk::{
@@ -33,42 +33,39 @@ impl Default for GithubPlugin {
 pub fn parse_github_url(url: &str) -> Option<GithubTarget> {
     if let Ok(re) =
         Regex::new(r"(?i)^https?://github\.com/([^/]+)/([^/]+)/releases/download/([^/]+)/(.+)$")
+        && re.is_match(url)
     {
-        if re.is_match(url) {
-            return Some(GithubTarget::DirectAsset(url.to_string()));
-        }
+        return Some(GithubTarget::DirectAsset(url.to_string()));
     }
 
     if let Ok(re) = Regex::new(r"(?i)^https?://github\.com/([^/]+)/([^/]+)/releases/tag/([^/?#]+)")
+        && let Some(c) = re.captures(url)
     {
-        if let Some(c) = re.captures(url) {
-            return Some(GithubTarget::TagRelease {
-                owner: c[1].to_string(),
-                repo: c[2].to_string(),
-                tag: c[3].to_string(),
-            });
-        }
+        return Some(GithubTarget::TagRelease {
+            owner: c[1].to_string(),
+            repo: c[2].to_string(),
+            tag: c[3].to_string(),
+        });
     }
 
     if let Ok(re) =
         Regex::new(r"(?i)^https?://github\.com/([^/]+)/([^/]+)/releases(?:/latest)?/?(?:[?#].*)?$")
+        && let Some(c) = re.captures(url)
     {
-        if let Some(c) = re.captures(url) {
-            return Some(GithubTarget::LatestRelease {
-                owner: c[1].to_string(),
-                repo: c[2].to_string(),
-            });
-        }
+        return Some(GithubTarget::LatestRelease {
+            owner: c[1].to_string(),
+            repo: c[2].to_string(),
+        });
     }
 
-    if let Ok(re) = Regex::new(r"(?i)^https?://github\.com/([^/]+)/([^/]+)/blob/([^/]+)/(.+)$") {
-        if let Some(c) = re.captures(url) {
-            let raw = format!(
-                "https://raw.githubusercontent.com/{}/{}/{}/{}",
-                &c[1], &c[2], &c[3], &c[4]
-            );
-            return Some(GithubTarget::RawBlob(raw));
-        }
+    if let Ok(re) = Regex::new(r"(?i)^https?://github\.com/([^/]+)/([^/]+)/blob/([^/]+)/(.+)$")
+        && let Some(c) = re.captures(url)
+    {
+        let raw = format!(
+            "https://raw.githubusercontent.com/{}/{}/{}/{}",
+            &c[1], &c[2], &c[3], &c[4]
+        );
+        return Some(GithubTarget::RawBlob(raw));
     }
 
     if url

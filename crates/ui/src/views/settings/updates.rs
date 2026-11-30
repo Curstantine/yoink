@@ -1,8 +1,8 @@
-use iced::widget::{column, container, row, svg, Space, Widget};
+use iced::widget::{Space, Widget, column, container, row, svg};
 use iced::{Alignment, Color, Element, Length};
 
 use crate::message::Message;
-use component::{self, border_vert, button, icons, styles, text, Spinner};
+use component::{self, Spinner, border_vert, button, icons, styles, text};
 use theme::ThemeConfig;
 
 use super::*;

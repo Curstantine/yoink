@@ -59,10 +59,10 @@ pub fn detect_archive(path: &Path) -> Option<ArchiveKind> {
     }
     if let Some(idx) = name.rfind(".part") {
         let rest = &name[idx + 5..];
-        if let Some(num_str) = rest.strip_suffix(".rar") {
-            if let Ok(n) = num_str.parse::<u32>() {
-                return (n == 1).then_some(ArchiveKind::Rar);
-            }
+        if let Some(num_str) = rest.strip_suffix(".rar")
+            && let Ok(n) = num_str.parse::<u32>()
+        {
+            return (n == 1).then_some(ArchiveKind::Rar);
         }
     }
     if let Some(idx) = name.rfind(".7z.") {
@@ -333,15 +333,15 @@ fn extract_tar<R: io::Read, F: FnMut(f32, &str)>(
         let name = rel.to_string_lossy().into_owned();
         if entry.header().entry_type().is_dir() {
             fs::create_dir_all(&dest)?;
-        } else if entry.header().entry_type().is_file() {
-            if let Some(target) = resolve_extract_target(&dest, overwrite_mode) {
-                if let Some(p) = target.parent() {
-                    fs::create_dir_all(p)?;
-                }
-                let mut out = File::create(&target)?;
-                io::copy(&mut entry, &mut out)?;
-                count += 1;
+        } else if entry.header().entry_type().is_file()
+            && let Some(target) = resolve_extract_target(&dest, overwrite_mode)
+        {
+            if let Some(p) = target.parent() {
+                fs::create_dir_all(p)?;
             }
+            let mut out = File::create(&target)?;
+            io::copy(&mut entry, &mut out)?;
+            count += 1;
         }
         on_progress(0.5, &name);
     }
@@ -431,10 +431,10 @@ fn extract_with_external_cli(
                     .arg(archive_path);
             }
 
-            if let Ok(output) = cmd.output() {
-                if output.status.success() {
-                    return Ok(count_files_in_dir(output_dir));
-                }
+            if let Ok(output) = cmd.output()
+                && output.status.success()
+            {
+                return Ok(count_files_in_dir(output_dir));
             }
         }
     }
@@ -482,10 +482,9 @@ fn delete_archive_and_volumes(archive_path: &Path) {
                     || name.ends_with(".r01")
                     || name.ends_with(".z01")
                     || name.contains(".7z."))
+                && let Err(e) = fs::remove_file(&p)
             {
-                if let Err(e) = fs::remove_file(&p) {
-                    warn!("Failed to delete volume {:?}: {e}", p);
-                }
+                warn!("Failed to delete volume {:?}: {e}", p);
             }
         }
     }

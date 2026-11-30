@@ -3,19 +3,19 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use clipboard::ClipboardWatcher;
-use component::{border_vert, styles, ContextMenuAction, ContextMenuState};
+use component::{ContextMenuAction, ContextMenuState, border_vert, styles};
 use config::{AppConfig, AppState, SettingsTab, ViewTab};
 use crossbeam_channel::Receiver;
 use engine::{DownloadEngine, EngineCommand, EngineEvent};
 use iced::futures::SinkExt;
-use iced::widget::{column, container, stack, Space, Widget};
+use iced::widget::{Space, Widget, column, container, stack};
 use iced::{Element, Subscription, Task, Theme};
 use model::{
     AfterAllAction, DownloadItem, DownloadPackage, GrabbedLink, GrabbedPackage, HistoryEntry,
     LinkStatus, LogEntry, LogLevel,
 };
 use plugin::{
-    extract_urls_from_text, host_from_url, merge_plugin_setting, PluginManager, PluginSnapshot,
+    PluginManager, PluginSnapshot, extract_urls_from_text, host_from_url, merge_plugin_setting,
 };
 use theme::ThemeManager;
 use tracing::info;
@@ -27,7 +27,7 @@ use crate::tray::TrayController;
 use crate::views::titlebar::TITLEBAR_HEIGHT;
 use crate::views::{
     downloads, linkgrabber, settings, status_bar,
-    titlebar::{resize_handles_overlay, TitlebarView},
+    titlebar::{TitlebarView, resize_handles_overlay},
 };
 
 pub struct App {
@@ -513,19 +513,19 @@ impl App {
                 )
             }
             Message::GrabberPasteClipboard => {
-                if self.state.active_tab == ViewTab::LinkGrabber {
-                    if let Some(text) = ClipboardWatcher::get_text() {
-                        let urls = extract_urls_from_text(&text);
-                        if !urls.is_empty() {
-                            return self.analyze_and_stage_task(
-                                urls,
-                                String::new(),
-                                self.config.default_download_dir.clone(),
-                                self.config.extract.enabled,
-                                None,
-                                false,
-                            );
-                        }
+                if self.state.active_tab == ViewTab::LinkGrabber
+                    && let Some(text) = ClipboardWatcher::get_text()
+                {
+                    let urls = extract_urls_from_text(&text);
+                    if !urls.is_empty() {
+                        return self.analyze_and_stage_task(
+                            urls,
+                            String::new(),
+                            self.config.default_download_dir.clone(),
+                            self.config.extract.enabled,
+                            None,
+                            false,
+                        );
                     }
                 }
                 Task::none()
@@ -551,44 +551,44 @@ impl App {
                 Task::none()
             }
             Message::GrabberToggleLinkSelected(pid, lid) => {
-                if self.modifiers.shift() {
-                    if let Some((anchor_pkg, anchor_link)) = self.grabber_selection_anchor {
-                        let mut flat = Vec::new();
-                        for p in &self.grabbed_packages {
-                            for l in &p.links {
-                                flat.push((p.id, l.id));
-                            }
+                if self.modifiers.shift()
+                    && let Some((anchor_pkg, anchor_link)) = self.grabber_selection_anchor
+                {
+                    let mut flat = Vec::new();
+                    for p in &self.grabbed_packages {
+                        for l in &p.links {
+                            flat.push((p.id, l.id));
                         }
-                        if let (Some(a), Some(b)) = (
-                            flat.iter()
-                                .position(|&(p, l)| p == anchor_pkg && l == anchor_link),
-                            flat.iter().position(|&(p, l)| p == pid && l == lid),
-                        ) {
-                            let anchor_selected = self
-                                .grabbed_packages
-                                .iter()
-                                .find(|p| p.id == anchor_pkg)
-                                .and_then(|p| p.links.iter().find(|l| l.id == anchor_link))
-                                .map(|l| l.selected)
-                                .unwrap_or(true);
-                            let (start, end) = if a <= b { (a, b) } else { (b, a) };
-                            let target_ids: std::collections::HashSet<(Uuid, Uuid)> =
-                                flat[start..=end].iter().copied().collect();
-                            for p in &mut self.grabbed_packages {
-                                for l in &mut p.links {
-                                    if target_ids.contains(&(p.id, l.id)) {
-                                        l.selected = anchor_selected;
-                                    }
+                    }
+                    if let (Some(a), Some(b)) = (
+                        flat.iter()
+                            .position(|&(p, l)| p == anchor_pkg && l == anchor_link),
+                        flat.iter().position(|&(p, l)| p == pid && l == lid),
+                    ) {
+                        let anchor_selected = self
+                            .grabbed_packages
+                            .iter()
+                            .find(|p| p.id == anchor_pkg)
+                            .and_then(|p| p.links.iter().find(|l| l.id == anchor_link))
+                            .map(|l| l.selected)
+                            .unwrap_or(true);
+                        let (start, end) = if a <= b { (a, b) } else { (b, a) };
+                        let target_ids: std::collections::HashSet<(Uuid, Uuid)> =
+                            flat[start..=end].iter().copied().collect();
+                        for p in &mut self.grabbed_packages {
+                            for l in &mut p.links {
+                                if target_ids.contains(&(p.id, l.id)) {
+                                    l.selected = anchor_selected;
                                 }
                             }
-                            return Task::none();
                         }
+                        return Task::none();
                     }
                 }
-                if let Some(p) = self.grabbed_packages.iter_mut().find(|p| p.id == pid) {
-                    if let Some(l) = p.links.iter_mut().find(|l| l.id == lid) {
-                        l.selected = !l.selected;
-                    }
+                if let Some(p) = self.grabbed_packages.iter_mut().find(|p| p.id == pid)
+                    && let Some(l) = p.links.iter_mut().find(|l| l.id == lid)
+                {
+                    l.selected = !l.selected;
                 }
                 self.grabber_selection_anchor = Some((pid, lid));
                 Task::none()
@@ -616,10 +616,10 @@ impl App {
                 |(id, d)| Message::GrabberPackageDirPicked(id, d),
             ),
             Message::GrabberPackageDirPicked(pid, dir) => {
-                if let Some(d) = dir {
-                    if let Some(p) = self.grabbed_packages.iter_mut().find(|p| p.id == pid) {
-                        p.save_dir = d;
-                    }
+                if let Some(d) = dir
+                    && let Some(p) = self.grabbed_packages.iter_mut().find(|p| p.id == pid)
+                {
+                    p.save_dir = d;
                 }
                 Task::none()
             }
@@ -662,21 +662,21 @@ impl App {
                 Message::GrabberImportFilePicked,
             ),
             Message::GrabberImportFilePicked(path_opt) => {
-                if let Some(p) = path_opt {
-                    if let Ok(text) = std::fs::read_to_string(&p) {
-                        let urls = extract_urls_from_text(&text);
-                        if !urls.is_empty() {
-                            return self.analyze_and_stage_task(
-                                urls,
-                                p.file_stem()
-                                    .map(|s| s.to_string_lossy().into_owned())
-                                    .unwrap_or_default(),
-                                self.config.default_download_dir.clone(),
-                                self.config.extract.enabled,
-                                None,
-                                false,
-                            );
-                        }
+                if let Some(p) = path_opt
+                    && let Ok(text) = std::fs::read_to_string(&p)
+                {
+                    let urls = extract_urls_from_text(&text);
+                    if !urls.is_empty() {
+                        return self.analyze_and_stage_task(
+                            urls,
+                            p.file_stem()
+                                .map(|s| s.to_string_lossy().into_owned())
+                                .unwrap_or_default(),
+                            self.config.default_download_dir.clone(),
+                            self.config.extract.enabled,
+                            None,
+                            false,
+                        );
                     }
                 }
                 Task::none()

@@ -1,6 +1,6 @@
 use config::ViewTab;
 use iced::mouse::Interaction;
-use iced::widget::{column, container, mouse_area, row, Space, Widget};
+use iced::widget::{Space, Widget, column, container, mouse_area, row};
 use iced::window::Direction;
 use iced::{Alignment, Element, Length, Padding};
 

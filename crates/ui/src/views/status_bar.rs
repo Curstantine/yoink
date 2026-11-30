@@ -1,9 +1,9 @@
-use iced::widget::{container, row, Space, Widget};
+use iced::widget::{Space, Widget, container, row};
 use iced::{Alignment, Element, Length};
 
 use crate::message::Message;
-use component::{chip_with_icon, icons, styles, text, SpeedSparkline, Spinner};
-use model::{format_speed, DownloadPackage, DownloadStatus};
+use component::{SpeedSparkline, Spinner, chip_with_icon, icons, styles, text};
+use model::{DownloadPackage, DownloadStatus, format_speed};
 use theme::ThemeConfig;
 
 pub const STATUS_BAR_HEIGHT: f32 = 28.0;
@@ -45,13 +45,15 @@ pub fn view<'a>(
         }
     }
 
-    let left = row![text(
-        font,
-        format!("Active: {active}  •  Queued: {queued}  •  Done: {completed}")
-    )
-    .size(font.px(11.0))
-    .color(theme_cfg.text_muted)
-    .boxed(),]
+    let left = row![
+        text(
+            font,
+            format!("Active: {active}  •  Queued: {queued}  •  Done: {completed}")
+        )
+        .size(font.px(11.0))
+        .color(theme_cfg.text_muted)
+        .boxed(),
+    ]
     .spacing(10)
     .align_y(Alignment::Center);
 

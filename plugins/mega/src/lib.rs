@@ -1,19 +1,19 @@
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use aes::cipher::{
-    block_padding::NoPadding, BlockCipherDecrypt, BlockModeDecrypt, KeyInit, KeyIvInit,
-};
 use aes::Aes128;
+use aes::cipher::{
+    BlockCipherDecrypt, BlockModeDecrypt, KeyInit, KeyIvInit, block_padding::NoPadding,
+};
 use async_trait::async_trait;
 use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig};
-use base64::{alphabet, Engine};
-use model::{sanitize_filename, LinkStatus, StreamCipher};
+use base64::{Engine, alphabet};
+use model::{LinkStatus, StreamCipher, sanitize_filename};
 use regex::Regex;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use yoink_plugin_sdk::{
     CrawlResult, CrawledLink, LinkCheckResult, PluginContext, PluginError, PluginMeta,
     ResolvedFile, ResolvedResult, SettingOption, SitePlugin,
@@ -114,12 +114,11 @@ impl MegaPlugin {
         master_key.copy_from_slice(&master_vec[..16]);
 
         let cache_key = (id.to_string(), key.to_string());
-        if let Ok(guard) = self.folder_cache.lock() {
-            if let Some(entry) = guard.get(&cache_key) {
-                if entry.fetched_at.elapsed() < FOLDER_CACHE_TTL {
-                    return Ok(entry.folder.clone());
-                }
-            }
+        if let Ok(guard) = self.folder_cache.lock()
+            && let Some(entry) = guard.get(&cache_key)
+            && entry.fetched_at.elapsed() < FOLDER_CACHE_TTL
+        {
+            return Ok(entry.folder.clone());
         }
 
         let folder_resp = mega_rpc(
@@ -340,11 +339,11 @@ pub fn parse_folder_nodes(
                 (k, None)
             };
 
-            if let Some(at) = a_field {
-                if let Ok(name) = decrypt_attributes(at, &attr_key) {
-                    chosen = Some((name, file_key));
-                    break;
-                }
+            if let Some(at) = a_field
+                && let Ok(name) = decrypt_attributes(at, &attr_key)
+            {
+                chosen = Some((name, file_key));
+                break;
             }
             if fallback.is_none() {
                 fallback = Some((h.to_string(), file_key));
@@ -394,7 +393,7 @@ pub fn select_folder_files(
             _ => {
                 return Err(PluginError::NotFound(format!(
                     "Mega node '{nid}' not found in folder"
-                )))
+                )));
             }
         },
         Some(MegaFolderFilter::File(fid)) => Some(MegaFolderFilter::File(fid.clone())),
@@ -577,17 +576,17 @@ async fn mega_rpc(
             }
             return Err(map_mega_api_error(code));
         }
-        if let Some(arr) = val.as_array() {
-            if let Some(first) = arr.first() {
-                if let Some(code) = first.as_i64() {
-                    if code == -3 && attempt < 2 {
-                        tokio::time::sleep(Duration::from_secs(attempt + 1)).await;
-                        continue;
-                    }
-                    return Err(map_mega_api_error(code));
+        if let Some(arr) = val.as_array()
+            && let Some(first) = arr.first()
+        {
+            if let Some(code) = first.as_i64() {
+                if code == -3 && attempt < 2 {
+                    tokio::time::sleep(Duration::from_secs(attempt + 1)).await;
+                    continue;
                 }
-                return Ok(first.clone());
+                return Err(map_mega_api_error(code));
             }
+            return Ok(first.clone());
         }
         return Err(PluginError::Other(
             "Unexpected Mega API response shape".to_string(),

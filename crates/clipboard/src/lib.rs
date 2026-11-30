@@ -1,5 +1,5 @@
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
@@ -26,18 +26,16 @@ impl ClipboardWatcher {
             .spawn(move || {
                 let mut last_seen = String::new();
                 while !stop_bg.load(Ordering::Relaxed) {
-                    if enabled_bg.load(Ordering::Relaxed) {
-                        if let Ok(mut cb) = arboard::Clipboard::new() {
-                            if let Ok(text) = cb.get_text() {
-                                if text != last_seen {
-                                    last_seen = text.clone();
-                                    let urls = extract_urls_from_text(&text);
-                                    if !urls.is_empty() {
-                                        debug!("Clipboard detected {} URL(s)", urls.len());
-                                        let _ = url_tx.send(urls);
-                                    }
-                                }
-                            }
+                    if enabled_bg.load(Ordering::Relaxed)
+                        && let Ok(mut cb) = arboard::Clipboard::new()
+                        && let Ok(text) = cb.get_text()
+                        && text != last_seen
+                    {
+                        last_seen = text.clone();
+                        let urls = extract_urls_from_text(&text);
+                        if !urls.is_empty() {
+                            debug!("Clipboard detected {} URL(s)", urls.len());
+                            let _ = url_tx.send(urls);
                         }
                     }
                     thread::sleep(Duration::from_millis(600));

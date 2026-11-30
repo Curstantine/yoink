@@ -3,7 +3,7 @@ use std::{collections::HashMap, fs, path::Path};
 use iced::Theme;
 use tracing::{info, warn};
 
-pub use crate::config::{ThemeConfig, DEFAULT_THEME_NAME};
+pub use crate::config::{DEFAULT_THEME_NAME, ThemeConfig};
 
 mod colors;
 mod config;
@@ -69,16 +69,16 @@ impl ThemeManager {
             .filter_map(|e| e.ok())
         {
             let path = entry.path();
-            if path.extension().and_then(|e| e.to_str()) == Some("toml") {
-                if let Ok(content) = fs::read_to_string(path) {
-                    match toml::from_str::<ThemeConfig>(&content) {
-                        Ok(theme) => {
-                            info!("Loaded theme '{}' from {:?}", theme.name, path);
-                            self.themes.insert(theme.name.clone(), theme);
-                        }
-                        Err(e) => {
-                            warn!("Failed to parse theme file {:?}: {}", path, e);
-                        }
+            if path.extension().and_then(|e| e.to_str()) == Some("toml")
+                && let Ok(content) = fs::read_to_string(path)
+            {
+                match toml::from_str::<ThemeConfig>(&content) {
+                    Ok(theme) => {
+                        info!("Loaded theme '{}' from {:?}", theme.name, path);
+                        self.themes.insert(theme.name.clone(), theme);
+                    }
+                    Err(e) => {
+                        warn!("Failed to parse theme file {:?}: {}", path, e);
                     }
                 }
             }

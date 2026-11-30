@@ -1,14 +1,14 @@
-use iced::widget::{column, container, mouse_area, row, scrollable, text_input, Space, Widget};
+use iced::widget::{Space, Widget, column, container, mouse_area, row, scrollable, text_input};
 use iced::{Alignment, Color, Element, Length, Padding};
 
 use crate::message::Message;
 use component::{
-    badge, button, chip, empty_state, icons, square_icon_button, styles, text, ContextMenuTarget,
-    ProgressBar,
+    ContextMenuTarget, ProgressBar, badge, button, chip, empty_state, icons, square_icon_button,
+    styles, text,
 };
 use model::{
-    format_bytes, format_eta, format_speed, DownloadFilter, DownloadItem, DownloadPackage,
-    DownloadStatus,
+    DownloadFilter, DownloadItem, DownloadPackage, DownloadStatus, format_bytes, format_eta,
+    format_speed,
 };
 use theme::ThemeConfig;
 

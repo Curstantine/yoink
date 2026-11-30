@@ -1,11 +1,10 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use iced::advanced::{
-    layout, mouse, renderer, svg,
+    Layout, Shell, Widget, layout, mouse, renderer, svg,
     widget::{Meta, Tree},
-    Layout, Shell, Widget,
 };
-use iced::{window, Color, Element, Event, Length, Radians, Rectangle, Size};
+use iced::{Color, Element, Event, Length, Radians, Rectangle, Size, window};
 
 pub struct Spinner {
     handle: svg::Handle,

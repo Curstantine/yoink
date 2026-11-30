@@ -1,8 +1,8 @@
 use std::borrow::Cow;
 
 use iced::{
-    widget::{column, container, row, rule, Space, Widget},
     Alignment, Background, Border, Color, Element, Length,
+    widget::{Space, Widget, column, container, row, rule},
 };
 use theme::ThemeConfig;
 
@@ -16,8 +16,8 @@ pub mod spinner;
 pub mod styles;
 
 pub use crate::{
-    button::{button, Button},
-    context_menu::{render_context_menu, ContextMenuAction, ContextMenuState, ContextMenuTarget},
+    button::{Button, button},
+    context_menu::{ContextMenuAction, ContextMenuState, ContextMenuTarget, render_context_menu},
     progress::{ChunkProgressBar, ProgressBar},
     settings::{metric_box, settings_card, settings_danger_row, settings_header, settings_row},
     sparkline::SpeedSparkline,

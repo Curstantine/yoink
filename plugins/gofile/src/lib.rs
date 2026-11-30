@@ -1,7 +1,7 @@
 use std::sync::Mutex;
 
 use async_trait::async_trait;
-use model::{sanitize_filename, ChecksumAlgorithm, ChecksumSpec, LinkStatus};
+use model::{ChecksumAlgorithm, ChecksumSpec, LinkStatus, sanitize_filename};
 use regex::Regex;
 use serde_json::Value;
 use sha2::{Digest, Sha256};

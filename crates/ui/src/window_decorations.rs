@@ -1,5 +1,5 @@
-use iced::window::Id;
 use iced::Task;
+use iced::window::Id;
 
 use crate::message::Message;
 use theme::ThemeConfig;
@@ -16,11 +16,11 @@ pub fn sync_titlebar_theme(window_id: Option<Id>, theme: &ThemeConfig) -> Task<M
 
     let apply_fn = move |id: Id| {
         iced::window::run(id, move |window| {
-            if let Ok(handle) = window.window_handle() {
-                if let RawWindowHandle::Win32(win32) = handle.as_raw() {
-                    let hwnd = win32.hwnd.get() as windows_sys::Win32::Foundation::HWND;
-                    apply_windows_titlebar_theme(hwnd, bg, text, border, is_dark);
-                }
+            if let Ok(handle) = window.window_handle()
+                && let RawWindowHandle::Win32(win32) = handle.as_raw()
+            {
+                let hwnd = win32.hwnd.get() as windows_sys::Win32::Foundation::HWND;
+                apply_windows_titlebar_theme(hwnd, bg, text, border, is_dark);
             }
         })
         .discard()
@@ -51,8 +51,8 @@ fn apply_windows_titlebar_theme(
 ) {
     use std::ffi::c_void;
     use windows_sys::Win32::Graphics::Dwm::{
-        DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR,
-        DWMWA_USE_IMMERSIVE_DARK_MODE,
+        DWMWA_BORDER_COLOR, DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR, DWMWA_USE_IMMERSIVE_DARK_MODE,
+        DwmSetWindowAttribute,
     };
 
     let caption_color = color_to_colorref(bg);
@@ -90,27 +90,27 @@ fn apply_windows_titlebar_theme(
 
 #[cfg(target_os = "windows")]
 pub mod snap_layouts {
-    use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU8, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering};
 
-    use iced::widget::button;
-    use iced::window::raw_window_handle::RawWindowHandle;
-    use iced::window::Id;
     use iced::Task;
+    use iced::widget::button;
+    use iced::window::Id;
+    use iced::window::raw_window_handle::RawWindowHandle;
     use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
     use windows_sys::Win32::Graphics::Dwm::DwmExtendFrameIntoClientArea;
     use windows_sys::Win32::Graphics::Gdi::{InvalidateRect, ScreenToClient};
     use windows_sys::Win32::UI::Controls::MARGINS;
     use windows_sys::Win32::UI::HiDpi::GetDpiForWindow;
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-        TrackMouseEvent, TME_LEAVE, TME_NONCLIENT, TRACKMOUSEEVENT,
+        TME_LEAVE, TME_NONCLIENT, TRACKMOUSEEVENT, TrackMouseEvent,
     };
     use windows_sys::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetClientRect, GetWindowLongPtrW, IsZoomed, PostMessageW, SetWindowLongPtrW, SetWindowPos,
-        GWL_STYLE, HTMAXBUTTON, SC_MAXIMIZE, SC_RESTORE, SWP_FRAMECHANGED, SWP_NOACTIVATE,
-        SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, WM_CAPTURECHANGED, WM_NCCALCSIZE, WM_NCDESTROY,
-        WM_NCHITTEST, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCMOUSELEAVE, WM_NCMOUSEMOVE,
-        WM_SYSCOMMAND, WS_MAXIMIZEBOX,
+        GWL_STYLE, GetClientRect, GetWindowLongPtrW, HTMAXBUTTON, IsZoomed, PostMessageW,
+        SC_MAXIMIZE, SC_RESTORE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+        SWP_NOZORDER, SetWindowLongPtrW, SetWindowPos, WM_CAPTURECHANGED, WM_NCCALCSIZE,
+        WM_NCDESTROY, WM_NCHITTEST, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCMOUSELEAVE,
+        WM_NCMOUSEMOVE, WM_SYSCOMMAND, WS_MAXIMIZEBOX,
     };
 
     use crate::message::Message;
@@ -160,13 +160,46 @@ pub mod snap_layouts {
         sync_state(custom_titlebar, titlebar_height);
 
         iced::window::run(window_id, move |window| {
-            if let Ok(handle) = window.window_handle() {
-                if let RawWindowHandle::Win32(win32) = handle.as_raw() {
-                    let hwnd = win32.hwnd.get() as HWND;
-                    unsafe {
-                        let style = GetWindowLongPtrW(hwnd, GWL_STYLE);
-                        if (style & WS_MAXIMIZEBOX as isize) == 0 {
-                            SetWindowLongPtrW(hwnd, GWL_STYLE, style | WS_MAXIMIZEBOX as isize);
+            if let Ok(handle) = window.window_handle()
+                && let RawWindowHandle::Win32(win32) = handle.as_raw()
+            {
+                let hwnd = win32.hwnd.get() as HWND;
+                unsafe {
+                    let style = GetWindowLongPtrW(hwnd, GWL_STYLE);
+                    if (style & WS_MAXIMIZEBOX as isize) == 0 {
+                        SetWindowLongPtrW(hwnd, GWL_STYLE, style | WS_MAXIMIZEBOX as isize);
+                        SetWindowPos(
+                            hwnd,
+                            std::ptr::null_mut(),
+                            0,
+                            0,
+                            0,
+                            0,
+                            SWP_FRAMECHANGED
+                                | SWP_NOMOVE
+                                | SWP_NOSIZE
+                                | SWP_NOZORDER
+                                | SWP_NOACTIVATE,
+                        );
+                    }
+
+                    if !SUBCLASS_INSTALLED.swap(true, Ordering::AcqRel) {
+                        if SetWindowSubclass(
+                            hwnd,
+                            Some(snap_layouts_subclass_proc),
+                            SNAP_SUBCLASS_ID,
+                            0,
+                        ) == 0
+                        {
+                            SUBCLASS_INSTALLED.store(false, Ordering::Release);
+                        } else if custom_titlebar {
+                            let margins = MARGINS {
+                                cxLeftWidth: 0,
+                                cxRightWidth: 0,
+                                cyTopHeight: 0,
+                                cyBottomHeight: 1,
+                            };
+                            let _ = DwmExtendFrameIntoClientArea(hwnd, &margins);
                             SetWindowPos(
                                 hwnd,
                                 std::ptr::null_mut(),
@@ -180,39 +213,6 @@ pub mod snap_layouts {
                                     | SWP_NOZORDER
                                     | SWP_NOACTIVATE,
                             );
-                        }
-
-                        if !SUBCLASS_INSTALLED.swap(true, Ordering::AcqRel) {
-                            if SetWindowSubclass(
-                                hwnd,
-                                Some(snap_layouts_subclass_proc),
-                                SNAP_SUBCLASS_ID,
-                                0,
-                            ) == 0
-                            {
-                                SUBCLASS_INSTALLED.store(false, Ordering::Release);
-                            } else if custom_titlebar {
-                                let margins = MARGINS {
-                                    cxLeftWidth: 0,
-                                    cxRightWidth: 0,
-                                    cyTopHeight: 0,
-                                    cyBottomHeight: 1,
-                                };
-                                let _ = DwmExtendFrameIntoClientArea(hwnd, &margins);
-                                SetWindowPos(
-                                    hwnd,
-                                    std::ptr::null_mut(),
-                                    0,
-                                    0,
-                                    0,
-                                    0,
-                                    SWP_FRAMECHANGED
-                                        | SWP_NOMOVE
-                                        | SWP_NOSIZE
-                                        | SWP_NOZORDER
-                                        | SWP_NOACTIVATE,
-                                );
-                            }
                         }
                     }
                 }
@@ -270,83 +270,85 @@ pub mod snap_layouts {
         u_id_subclass: usize,
         _dw_ref_data: usize,
     ) -> LRESULT {
-        if msg == WM_NCDESTROY {
-            SUBCLASS_INSTALLED.store(false, Ordering::Release);
-            PRESSED_MAX.store(false, Ordering::Relaxed);
-            MAX_BTN_STATE.store(STATE_NORMAL, Ordering::Relaxed);
-            RemoveWindowSubclass(hwnd, Some(snap_layouts_subclass_proc), u_id_subclass);
-            return DefSubclassProc(hwnd, msg, w_param, l_param);
-        }
-
-        if !CUSTOM_TITLEBAR_ENABLED.load(Ordering::Relaxed) {
-            return DefSubclassProc(hwnd, msg, w_param, l_param);
-        }
-
-        match msg {
-            WM_NCCALCSIZE => {
-                if w_param != 0 && IsZoomed(hwnd) == 0 {
-                    return 0;
-                }
-            }
-            WM_NCHITTEST => {
-                if is_over_maximize_button(hwnd, l_param) {
-                    return HTMAXBUTTON as LRESULT;
-                }
-            }
-            WM_NCMOUSEMOVE => {
-                if w_param as u32 == HTMAXBUTTON {
-                    let mut tme = TRACKMOUSEEVENT {
-                        cbSize: std::mem::size_of::<TRACKMOUSEEVENT>() as u32,
-                        dwFlags: TME_NONCLIENT | TME_LEAVE,
-                        hwndTrack: hwnd,
-                        dwHoverTime: 0,
-                    };
-                    TrackMouseEvent(&mut tme);
-                    let state = if PRESSED_MAX.load(Ordering::Relaxed) {
-                        STATE_PRESSED
-                    } else {
-                        STATE_HOVERED
-                    };
-                    set_visual_state(hwnd, state);
-                } else {
-                    set_visual_state(hwnd, STATE_NORMAL);
-                }
-            }
-            WM_NCMOUSELEAVE => {
+        unsafe {
+            if msg == WM_NCDESTROY {
+                SUBCLASS_INSTALLED.store(false, Ordering::Release);
                 PRESSED_MAX.store(false, Ordering::Relaxed);
-                set_visual_state(hwnd, STATE_NORMAL);
+                MAX_BTN_STATE.store(STATE_NORMAL, Ordering::Relaxed);
+                RemoveWindowSubclass(hwnd, Some(snap_layouts_subclass_proc), u_id_subclass);
+                return DefSubclassProc(hwnd, msg, w_param, l_param);
             }
-            WM_NCLBUTTONDOWN => {
-                if w_param as u32 == HTMAXBUTTON {
-                    PRESSED_MAX.store(true, Ordering::Relaxed);
-                    set_visual_state(hwnd, STATE_PRESSED);
-                    return 0;
-                }
+
+            if !CUSTOM_TITLEBAR_ENABLED.load(Ordering::Relaxed) {
+                return DefSubclassProc(hwnd, msg, w_param, l_param);
             }
-            WM_NCLBUTTONUP => {
-                if w_param as u32 == HTMAXBUTTON {
-                    let was_pressed = PRESSED_MAX.swap(false, Ordering::Relaxed);
-                    set_visual_state(hwnd, STATE_HOVERED);
-                    if was_pressed {
-                        let cmd = if IsZoomed(hwnd) != 0 {
-                            SC_RESTORE
-                        } else {
-                            SC_MAXIMIZE
-                        };
-                        PostMessageW(hwnd, WM_SYSCOMMAND, cmd as WPARAM, 0);
+
+            match msg {
+                WM_NCCALCSIZE => {
+                    if w_param != 0 && IsZoomed(hwnd) == 0 {
+                        return 0;
                     }
-                    return 0;
-                } else if PRESSED_MAX.swap(false, Ordering::Relaxed) {
+                }
+                WM_NCHITTEST => {
+                    if is_over_maximize_button(hwnd, l_param) {
+                        return HTMAXBUTTON as LRESULT;
+                    }
+                }
+                WM_NCMOUSEMOVE => {
+                    if w_param as u32 == HTMAXBUTTON {
+                        let mut tme = TRACKMOUSEEVENT {
+                            cbSize: std::mem::size_of::<TRACKMOUSEEVENT>() as u32,
+                            dwFlags: TME_NONCLIENT | TME_LEAVE,
+                            hwndTrack: hwnd,
+                            dwHoverTime: 0,
+                        };
+                        TrackMouseEvent(&mut tme);
+                        let state = if PRESSED_MAX.load(Ordering::Relaxed) {
+                            STATE_PRESSED
+                        } else {
+                            STATE_HOVERED
+                        };
+                        set_visual_state(hwnd, state);
+                    } else {
+                        set_visual_state(hwnd, STATE_NORMAL);
+                    }
+                }
+                WM_NCMOUSELEAVE => {
+                    PRESSED_MAX.store(false, Ordering::Relaxed);
                     set_visual_state(hwnd, STATE_NORMAL);
                 }
+                WM_NCLBUTTONDOWN => {
+                    if w_param as u32 == HTMAXBUTTON {
+                        PRESSED_MAX.store(true, Ordering::Relaxed);
+                        set_visual_state(hwnd, STATE_PRESSED);
+                        return 0;
+                    }
+                }
+                WM_NCLBUTTONUP => {
+                    if w_param as u32 == HTMAXBUTTON {
+                        let was_pressed = PRESSED_MAX.swap(false, Ordering::Relaxed);
+                        set_visual_state(hwnd, STATE_HOVERED);
+                        if was_pressed {
+                            let cmd = if IsZoomed(hwnd) != 0 {
+                                SC_RESTORE
+                            } else {
+                                SC_MAXIMIZE
+                            };
+                            PostMessageW(hwnd, WM_SYSCOMMAND, cmd as WPARAM, 0);
+                        }
+                        return 0;
+                    } else if PRESSED_MAX.swap(false, Ordering::Relaxed) {
+                        set_visual_state(hwnd, STATE_NORMAL);
+                    }
+                }
+                WM_CAPTURECHANGED => {
+                    PRESSED_MAX.store(false, Ordering::Relaxed);
+                    set_visual_state(hwnd, STATE_NORMAL);
+                }
+                _ => {}
             }
-            WM_CAPTURECHANGED => {
-                PRESSED_MAX.store(false, Ordering::Relaxed);
-                set_visual_state(hwnd, STATE_NORMAL);
-            }
-            _ => {}
-        }
 
-        DefSubclassProc(hwnd, msg, w_param, l_param)
+            DefSubclassProc(hwnd, msg, w_param, l_param)
+        }
     }
 }

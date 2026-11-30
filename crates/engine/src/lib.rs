@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use config::AppConfig;
@@ -19,7 +19,7 @@ use uuid::Uuid;
 
 use crate::checksum::verify_file_checksum;
 use crate::speed_limiter::SpeedLimiter;
-use crate::worker::{run_download_item, WorkerOutcome};
+use crate::worker::{WorkerOutcome, run_download_item};
 
 pub mod checksum;
 pub mod crypto;
@@ -222,12 +222,11 @@ async fn engine_loop(
                         let _ = db.delete_download(original_item_id).await;
                         if let Some(pkg) = packages.iter_mut().find(|p| p.id == package_id) {
                             pkg.items.retain(|i| i.id != original_item_id);
-                            if pkg.items.is_empty() {
-                                if let Some(name) = package_name {
+                            if pkg.items.is_empty()
+                                && let Some(name) = package_name {
                                     pkg.name = name;
                                     let _ = db.upsert_package(pkg).await;
                                 }
-                            }
                             for new_item in items {
                                 let _ = db.upsert_download(&new_item).await;
                                 pkg.items.push(new_item);
@@ -322,20 +321,18 @@ async fn engine_loop(
                         let _ = event_tx.send(EngineEvent::Snapshot(packages.clone()));
                     }
                     EngineCommand::StartItem(id) | EngineCommand::RetryItem(id) => {
-                        if let Some(item) = find_item_mut(&mut packages, id) {
-                            if item.status.can_start() {
+                        if let Some(item) = find_item_mut(&mut packages, id)
+                            && item.status.can_start() {
                                 item.status = DownloadStatus::Queued;
                                 let _ = db.upsert_download(item).await;
                             }
-                        }
                         let _ = event_tx.send(EngineEvent::Snapshot(packages.clone()));
                     }
                     EngineCommand::ForceStartItem(id) => {
-                        if let Some(item) = find_item_mut(&mut packages, id) {
-                            if item.status.can_start() {
+                        if let Some(item) = find_item_mut(&mut packages, id)
+                            && item.status.can_start() {
                                 item.status = DownloadStatus::Queued;
                             }
-                        }
                         schedule_ready(
                             &mut packages,
                             &cfg,
@@ -355,12 +352,11 @@ async fn engine_loop(
                         if let Some(w) = active.get(&id) {
                             w.paused.store(true, Ordering::Relaxed);
                             w.cancel.cancel();
-                        } else if let Some(item) = find_item_mut(&mut packages, id) {
-                            if item.status.can_pause() {
+                        } else if let Some(item) = find_item_mut(&mut packages, id)
+                            && item.status.can_pause() {
                                 item.status = DownloadStatus::Paused;
                                 let _ = db.upsert_download(item).await;
                             }
-                        }
                         let _ = event_tx.send(EngineEvent::Snapshot(packages.clone()));
                     }
                     EngineCommand::ResetItem(id) => {
@@ -582,10 +578,10 @@ async fn schedule_ready(
     let mut candidates: Vec<(Priority, i64, Uuid, Option<String>)> = Vec::new();
     for pkg in packages.iter() {
         for item in &pkg.items {
-            if let Some(target) = only_id {
-                if item.id != target {
-                    continue;
-                }
+            if let Some(target) = only_id
+                && item.id != target
+            {
+                continue;
             }
             if matches!(item.status, DownloadStatus::Queued) && !active.contains_key(&item.id) {
                 candidates.push((

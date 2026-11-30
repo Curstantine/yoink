@@ -1,4 +1,4 @@
-use iced::widget::{container, row, scrollable, Widget};
+use iced::widget::{Widget, container, row, scrollable};
 use iced::{Element, Length, Padding};
 
 use crate::message::Message;

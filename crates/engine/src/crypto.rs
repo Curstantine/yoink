@@ -1,5 +1,5 @@
-use aes::cipher::{KeyIvInit, StreamCipher, StreamCipherSeek};
 use aes::Aes128;
+use aes::cipher::{KeyIvInit, StreamCipher, StreamCipherSeek};
 
 type Aes128Ctr64BE = ctr::Ctr64BE<Aes128>;
 

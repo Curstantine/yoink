@@ -1,8 +1,8 @@
 use std::borrow::Cow;
 
 use iced::{
-    widget::{column, container, row, Space, Widget},
     Alignment, Border, Color, Element, Length,
+    widget::{Space, Widget, column, container, row},
 };
 use theme::ThemeConfig;
 

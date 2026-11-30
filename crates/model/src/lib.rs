@@ -190,11 +190,7 @@ impl ChunkState {
     pub fn progress(&self) -> f32 {
         let total = self.total_len();
         if total == 0 {
-            if self.completed {
-                1.0
-            } else {
-                0.0
-            }
+            if self.completed { 1.0 } else { 0.0 }
         } else {
             (self.downloaded as f64 / total as f64).clamp(0.0, 1.0) as f32
         }
@@ -378,10 +374,10 @@ impl DownloadPackage {
         if self.items.is_empty() {
             return 0.0;
         }
-        if let Some(total) = self.total_bytes() {
-            if total > 0 {
-                return (self.downloaded_bytes() as f64 / total as f64).clamp(0.0, 1.0) as f32;
-            }
+        if let Some(total) = self.total_bytes()
+            && total > 0
+        {
+            return (self.downloaded_bytes() as f64 / total as f64).clamp(0.0, 1.0) as f32;
         }
         let sum: f32 = self.items.iter().map(|i| i.progress()).sum();
         (sum / self.items.len() as f32).clamp(0.0, 1.0)

@@ -1,7 +1,6 @@
 use iced::advanced::{
-    layout, mouse, renderer,
+    Layout, Widget, layout, mouse, renderer,
     widget::{Meta, Tree},
-    Layout, Widget,
 };
 use iced::{Background, Border, Color, Element, Length, Rectangle, Shadow, Size};
 use model::ChunkState;

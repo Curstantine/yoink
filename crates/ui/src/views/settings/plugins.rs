@@ -1,4 +1,4 @@
-use iced::widget::{column, container, pick_list, row, text_input, toggler, Widget};
+use iced::widget::{Widget, column, container, pick_list, row, text_input, toggler};
 use iced::{Alignment, Element, Length};
 
 use crate::message::Message;
@@ -20,28 +20,30 @@ pub fn view<'a>(
         Some("Built-in hoster plugins and custom TOML rules from the plugins directory"),
     );
 
-    let mut probe_col = column![row![
-        text_input(
-            "Test any URL against enabled plugins...",
-            ctx.plugin_test_url
-        )
-        .on_input(Message::PluginTestUrlChanged)
-        .on_submit(Message::PluginTestProbe)
-        .padding(INPUT_PADDING)
-        .size(font.px(12.0))
-        .width(Length::Fill)
-        .style(styles::search_input_style(theme_cfg)),
-        button(
-            text(font, "Test URL")
-                .size(font.px(11.5))
-                .color(theme_cfg.background),
-        )
-        .padding(BUTTON_PADDING_SM)
-        .style(styles::primary_button(theme_cfg))
-        .on_press(Message::PluginTestProbe),
+    let mut probe_col = column![
+        row![
+            text_input(
+                "Test any URL against enabled plugins...",
+                ctx.plugin_test_url
+            )
+            .on_input(Message::PluginTestUrlChanged)
+            .on_submit(Message::PluginTestProbe)
+            .padding(INPUT_PADDING)
+            .size(font.px(12.0))
+            .width(Length::Fill)
+            .style(styles::search_input_style(theme_cfg)),
+            button(
+                text(font, "Test URL")
+                    .size(font.px(11.5))
+                    .color(theme_cfg.background),
+            )
+            .padding(BUTTON_PADDING_SM)
+            .style(styles::primary_button(theme_cfg))
+            .on_press(Message::PluginTestProbe),
+        ]
+        .spacing(8)
+        .align_y(Alignment::Center)
     ]
-    .spacing(8)
-    .align_y(Alignment::Center)]
     .spacing(SECTION_SPACING);
 
     if let Some(res) = ctx.plugin_test_result {

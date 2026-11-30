@@ -1,6 +1,6 @@
 use std::process::Command;
 use tracing::{info, warn};
-use velopack::{sources::GithubSource, UpdateCheck, UpdateManager};
+use velopack::{UpdateCheck, UpdateManager, sources::GithubSource};
 
 /// Initializes Velopack runtime hooks early in the application lifecycle.
 pub fn init() {
@@ -42,7 +42,9 @@ fn check_for_updates_blocking() -> Result<Option<UpdateInfo>, String> {
     let repo_url = env!("CARGO_PKG_REPOSITORY");
     let current_version_str = env!("CARGO_PKG_VERSION");
 
-    info!("Checking for updates via Velopack from '{repo_url}' (current version: v{current_version_str})...");
+    info!(
+        "Checking for updates via Velopack from '{repo_url}' (current version: v{current_version_str})..."
+    );
 
     let source = GithubSource::new(repo_url, None, false);
     let um = match UpdateManager::new(source, None, None) {

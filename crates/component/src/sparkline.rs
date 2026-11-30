@@ -1,5 +1,5 @@
 use iced::widget::canvas::{self, Canvas, Fill, Frame, Geometry, LineCap, LineJoin, Path, Stroke};
-use iced::{mouse, Color, Element, Length, Point, Rectangle, Theme, Widget};
+use iced::{Color, Element, Length, Point, Rectangle, Theme, Widget, mouse};
 
 pub struct SpeedSparkline {
     samples: Vec<u64>,

@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use iced::widget::{column, container, mouse_area, row, Space, Widget};
+use iced::widget::{Space, Widget, column, container, mouse_area, row};
 use iced::{Alignment, Color, Element, Length, Point, Size};
 use uuid::Uuid;
 

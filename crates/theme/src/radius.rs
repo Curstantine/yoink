@@ -1,8 +1,8 @@
 use iced::border::Radius;
 use serde::{
+    Deserialize, Deserializer, Serialize, Serializer,
     de::{self, MapAccess, Visitor},
     ser::SerializeStruct,
-    Deserialize, Deserializer, Serialize, Serializer,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]

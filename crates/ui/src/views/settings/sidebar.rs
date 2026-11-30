@@ -1,16 +1,19 @@
 use iced::widget::{Space, Widget, column, container, row};
 use iced::{Alignment, Element, Length};
 
-use crate::message::Message;
-use component::{border_hori, button, icons, styles, text};
+use cadence_component::{border_hori, button, icons, styles, text};
+use cadence_font::Font;
+use cadence_theme::ThemeConfig;
+
 use config::SettingsTab;
-use theme::ThemeConfig;
+
+use crate::message::Message;
 
 use super::*;
 
 pub fn view<'a>(
     theme_cfg: &'a ThemeConfig,
-    font: font::Font,
+    font: Font,
     active_tab: SettingsTab,
     update_status: &'a updater::UpdateStatus,
 ) -> Element<'a, Message> {

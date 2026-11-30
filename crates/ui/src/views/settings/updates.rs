@@ -1,15 +1,17 @@
-use iced::widget::{Space, Widget, column, container, row, svg};
+use iced::widget::{Space, Widget, column, container, row};
 use iced::{Alignment, Color, Element, Length};
 
+use cadence_component::{Spinner, border_vert, button, icons, styles, text};
+use cadence_font::Font;
+use cadence_theme::ThemeConfig;
+
 use crate::message::Message;
-use component::{self, Spinner, border_vert, button, icons, styles, text};
-use theme::ThemeConfig;
 
 use super::*;
 
 pub fn view_update_section<'a>(
     theme_cfg: &'a ThemeConfig,
-    font: font::Font,
+    font: Font,
     update_status: &'a updater::UpdateStatus,
 ) -> Element<'a, Message> {
     let current_version = env!("CARGO_PKG_VERSION");
@@ -34,7 +36,7 @@ pub fn view_update_section<'a>(
                 ));
         }
         updater::UpdateStatus::Downloading { info, percent } => {
-            let handle = svg::Handle::from_memory(icons::REFRESH_SVG.as_bytes());
+            let handle = icons::handle_for_svg(icons::REFRESH_SVG);
             let spinner = Spinner::new(handle).size(13.0).color(theme_cfg.text_muted);
             let downloading_btn = button(
                 container(
@@ -70,7 +72,7 @@ pub fn view_update_section<'a>(
                 ));
         }
         updater::UpdateStatus::Checking => {
-            let handle = svg::Handle::from_memory(icons::REFRESH_SVG.as_bytes());
+            let handle = icons::handle_for_svg(icons::REFRESH_SVG);
             let spinner = Spinner::new(handle).size(11.0).color(theme_cfg.text_muted);
             let checking_row = row![
                 spinner,
@@ -125,7 +127,7 @@ pub fn view_update_section<'a>(
 
 fn primary_action_button<'a>(
     theme_cfg: &'a ThemeConfig,
-    font: font::Font,
+    font: Font,
     icon_svg: &'static str,
     label: &'static str,
     on_press: Message,
@@ -153,7 +155,7 @@ fn primary_action_button<'a>(
 
 fn update_info_row<'a>(
     theme_cfg: &'a ThemeConfig,
-    font: font::Font,
+    font: Font,
     info: &'a updater::UpdateInfo,
     current_version: &str,
 ) -> Element<'a, Message> {
@@ -174,7 +176,7 @@ fn update_info_row<'a>(
 }
 
 fn release_notes_link<'a>(
-    font: font::Font,
+    font: Font,
     label: String,
     color: Color,
     release_url: String,

@@ -1,17 +1,20 @@
-use iced::widget::{Space, Widget, container, row};
+use iced::widget::{Widget, row};
 use iced::{Alignment, Element, Length};
 
-use crate::message::Message;
-use component::{SpeedSparkline, Spinner, chip_with_icon, icons, styles, text};
-use model::{DownloadPackage, DownloadStatus, format_speed};
-use theme::ThemeConfig;
+use cadence_component::{
+    Sparkline, StatusBar as CadenceStatusBar, activity_indicator, chip_with_icon, icons, text,
+};
+use cadence_font::Font;
+use cadence_theme::ThemeConfig;
 
-pub const STATUS_BAR_HEIGHT: f32 = 28.0;
+use model::{DownloadPackage, DownloadStatus, format_speed};
+
+use crate::message::Message;
 
 #[allow(clippy::too_many_arguments)]
 pub fn view<'a>(
     theme_cfg: &'a ThemeConfig,
-    font: impl Into<font::Font>,
+    font: impl Into<Font>,
     packages: &[DownloadPackage],
     speed_history: &[u64],
     speed_limit_enabled: bool,
@@ -71,19 +74,7 @@ pub fn view<'a>(
         } else {
             "Checking links..."
         };
-        right = right.push(
-            row![
-                Spinner::new(icons::svg_handle(icons::REFRESH_SVG))
-                    .size(11.0)
-                    .color(theme_cfg.text_muted),
-                text(font, label)
-                    .size(font.px(11.0))
-                    .color(theme_cfg.text_muted),
-            ]
-            .spacing(4)
-            .align_y(Alignment::Center)
-            .boxed(),
-        );
+        right = right.push(activity_indicator(theme_cfg, font, label));
     }
 
     right = right
@@ -108,10 +99,10 @@ pub fn view<'a>(
             Message::ToggleSpeedLimit(!speed_limit_enabled),
         ))
         .push(
-            SpeedSparkline::new(
+            Sparkline::new(
                 speed_history.to_vec(),
-                theme_cfg.progress_fill_color(),
-                theme_cfg.progress_track_color(),
+                theme_cfg.slider_active_color(),
+                theme_cfg.slider_rail_color(),
             )
             .into(),
         )
@@ -128,15 +119,5 @@ pub fn view<'a>(
                 .boxed(),
         );
 
-    container(
-        row![left, Space::new().width(Length::Fill), right]
-            .align_y(Alignment::Center)
-            .padding([0, 12])
-            .width(Length::Fill)
-            .height(Length::Fixed(STATUS_BAR_HEIGHT)),
-    )
-    .style(styles::status_bar_container(theme_cfg))
-    .width(Length::Fill)
-    .height(Length::Fixed(STATUS_BAR_HEIGHT))
-    .boxed()
+    CadenceStatusBar::view(theme_cfg, left.boxed(), Some(right.boxed()))
 }

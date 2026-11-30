@@ -7,11 +7,14 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-font.workspace = true
-model.workspace = true
-path.workspace = true
 serde.workspace = true
-theme.workspace = true
 toml.workspace = true
 tracing.workspace = true
+
+cadence-definitions.workspace = true
+cadence-font.workspace = true
+cadence-theme.workspace = true
+
+model.workspace = true
+path.workspace = true
 yoink-plugin-sdk.workspace = true

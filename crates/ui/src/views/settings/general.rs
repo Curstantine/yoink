@@ -1,16 +1,19 @@
 use iced::widget::{Space, Widget, column, container, pick_list, row, slider, text_input, toggler};
-use iced::{Alignment, Border, Element, Length};
+use iced::{Alignment, Element, Length};
+
+use cadence_component::{self as component, button, icons, styles, text};
+use cadence_font::{Font, MAX_FONT_SIZE, MIN_FONT_SIZE};
+use cadence_theme::ThemeConfig;
+
+use model::AfterAllAction;
 
 use crate::message::Message;
-use component::{self, button, icons, styles, text};
-use model::AfterAllAction;
-use theme::ThemeConfig;
 
 use super::*;
 
 pub fn view<'a>(
     theme_cfg: &'a ThemeConfig,
-    font: font::Font,
+    font: Font,
     ctx: &SettingsContext<'a>,
 ) -> Element<'a, Message> {
     let header = component::settings_header(
@@ -106,6 +109,7 @@ pub fn view<'a>(
         .cfg
         .fonts
         .ui
+        .family
         .clone()
         .unwrap_or_else(|| "System Default".to_string());
 
@@ -137,14 +141,14 @@ pub fn view<'a>(
         "UI font size",
         "Base text size used across the user interface",
         row![
-            text(font, format!("{} px", ctx.cfg.fonts.ui_size))
+            text(font, format!("{} px", ctx.cfg.fonts.ui.size))
                 .size(font.px(12.0))
                 .color(theme_cfg.primary)
                 .width(Length::Fixed(55.0)),
             Space::new().width(SPACE_SM),
             slider(
-                f32::from(font::MIN_UI_FONT_SIZE)..=f32::from(font::MAX_UI_FONT_SIZE),
-                ctx.cfg.fonts.ui_size as f32,
+                f32::from(MIN_FONT_SIZE)..=f32::from(MAX_FONT_SIZE),
+                ctx.cfg.fonts.ui.size as f32,
                 |val| Message::SetUiFontSize(val.round() as u16),
             )
             .style(styles::settings_slider_style(theme_cfg))
@@ -190,15 +194,7 @@ pub fn view<'a>(
     )
     .padding(PREVIEW_BOX_PADDING)
     .width(Length::Fill)
-    .style(move |_theme| container::Style {
-        background: Some(iced::Background::Color(theme_cfg.surface)),
-        border: Border {
-            radius: theme_cfg.border_radius.sm,
-            color: theme_cfg.border,
-            width: 1.0,
-        },
-        ..Default::default()
-    });
+    .style(styles::card_container(theme_cfg));
 
     let font_card = component::settings_card(
         theme_cfg,

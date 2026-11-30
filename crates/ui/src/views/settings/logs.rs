@@ -2,18 +2,21 @@ use std::path::PathBuf;
 
 use chrono::{DateTime, Local};
 use iced::widget::{Space, Widget, column, container, row};
-use iced::{Alignment, Border, Element, Length};
+use iced::{Alignment, Element, Length};
+
+use cadence_component::{self as component, button, chip, icons, styles, text};
+use cadence_font::Font;
+use cadence_theme::ThemeConfig;
+
+use model::{LogEntry, LogLevel, format_bytes};
 
 use crate::message::Message;
-use component::{self, badge, button, chip, icons, styles, text};
-use model::{LogEntry, LogLevel, format_bytes};
-use theme::ThemeConfig;
 
 use super::*;
 
 pub fn view<'a>(
     theme_cfg: &'a ThemeConfig,
-    font: font::Font,
+    font: Font,
     ctx: &SettingsContext<'a>,
 ) -> Element<'a, Message> {
     let header = component::settings_header(
@@ -93,7 +96,7 @@ pub fn view<'a>(
         for entry in filtered_logs {
             let (lvl_label, lvl_color) = match entry.level {
                 LogLevel::Info => ("INFO", theme_cfg.success),
-                LogLevel::Warn => ("WARN", theme_cfg.warning_color()),
+                LogLevel::Warn => ("WARN", theme_cfg.warning),
                 LogLevel::Error => ("ERROR", theme_cfg.danger),
             };
             let ts = DateTime::from_timestamp(entry.timestamp, 0)
@@ -105,7 +108,7 @@ pub fn view<'a>(
                         text(font, ts)
                             .size(font.px(11.0))
                             .color(theme_cfg.text_muted),
-                        badge(theme_cfg, font, lvl_label, lvl_color),
+                        text(font, lvl_label).size(font.px(10.5)).color(lvl_color),
                         text(font, format!("[{}]", entry.source))
                             .size(font.px(11.0))
                             .color(theme_cfg.accent),
@@ -195,15 +198,7 @@ pub fn view<'a>(
                 )
                 .padding(ROW_ITEM_PADDING)
                 .width(Length::Fill)
-                .style(move |_theme| container::Style {
-                    background: Some(iced::Background::Color(theme_cfg.surface)),
-                    border: Border {
-                        radius: theme_cfg.border_radius.sm,
-                        color: theme_cfg.border,
-                        width: 1.0,
-                    },
-                    ..Default::default()
-                })
+                .style(styles::card_container(theme_cfg))
                 .boxed(),
             );
         }

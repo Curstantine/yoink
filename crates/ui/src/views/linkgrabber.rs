@@ -3,16 +3,18 @@ use std::path::Path;
 use iced::widget::{Space, Widget, column, container, mouse_area, row, scrollable, text_input};
 use iced::{Alignment, Background, Border, Element, Length, Padding};
 
-use crate::message::Message;
-use component::{
-    ContextMenuTarget, badge, button, empty_state, icons, square_icon_button, styles, text,
-};
+use cadence_component::{button, empty_state, icons, styles, text};
+use cadence_font::Font;
+use cadence_theme::ThemeConfig;
+
 use model::{GrabbedPackage, LinkStatus, format_bytes};
-use theme::ThemeConfig;
+
+use crate::context_menu::ContextMenuTarget;
+use crate::message::Message;
 
 pub fn view<'a>(
     theme_cfg: &'a ThemeConfig,
-    font: impl Into<font::Font>,
+    font: impl Into<Font>,
     packages: &'a [GrabbedPackage],
     quick_url: &'a str,
 ) -> Element<'a, Message> {
@@ -40,7 +42,7 @@ pub fn view<'a>(
                 .color(theme_cfg.text),
         )
         .padding([4, 8])
-        .style(styles::secondary_button(theme_cfg))
+        .style(styles::ghost_button(theme_cfg, false))
         .on_press(Message::GrabberImportFile),
         button(
             text(font, "Export .txt")
@@ -48,7 +50,7 @@ pub fn view<'a>(
                 .color(theme_cfg.text),
         )
         .padding([4, 8])
-        .style(styles::secondary_button(theme_cfg))
+        .style(styles::ghost_button(theme_cfg, false))
         .on_press(Message::GrabberExportFile),
     ]
     .spacing(8)
@@ -67,7 +69,7 @@ pub fn view<'a>(
             .align_y(Alignment::Center),
         )
         .padding([4, 8])
-        .style(styles::secondary_button(theme_cfg))
+        .style(styles::ghost_button(theme_cfg, false))
         .on_press(Message::GrabberClearAll),
         button(
             row![
@@ -124,7 +126,7 @@ pub fn view<'a>(
                     .align_y(Alignment::Center),
                 )
                 .padding([4, 8])
-                .style(styles::secondary_button(theme_cfg))
+                .style(styles::ghost_button(theme_cfg, false))
                 .on_press(Message::GrabberPickPackageDir(pkg_id)),
             ]
             .spacing(8)
@@ -150,14 +152,10 @@ pub fn view<'a>(
                 container(
                     column![
                         row![
-                            square_icon_button(
-                                theme_cfg,
-                                chevron,
-                                14.0,
-                                24.0,
-                                theme_cfg.text_muted,
-                                Message::GrabberTogglePackageExpanded(pkg_id),
-                            ),
+                            button(icons::icon(chevron, 14.0, theme_cfg.text_muted))
+                                .padding(5)
+                                .style(styles::icon_control_button(theme_cfg))
+                                .on_press(Message::GrabberTogglePackageExpanded(pkg_id)),
                             text_input("Package name", &pkg.name)
                                 .on_input(move |s| Message::GrabberPackageNameChanged(pkg_id, s))
                                 .padding([4, 8])
@@ -168,14 +166,10 @@ pub fn view<'a>(
                             text(font, format_bytes(pkg.total_selected_bytes()))
                                 .size(font.px(11.5))
                                 .color(theme_cfg.text),
-                            square_icon_button(
-                                theme_cfg,
-                                icons::TRASH_SVG,
-                                13.0,
-                                24.0,
-                                theme_cfg.danger,
-                                Message::GrabberRemovePackage(pkg_id),
-                            ),
+                            button(icons::icon(icons::TRASH_SVG, 13.0, theme_cfg.danger))
+                                .padding(5)
+                                .style(styles::icon_control_button(theme_cfg))
+                                .on_press(Message::GrabberRemovePackage(pkg_id)),
                         ]
                         .spacing(8)
                         .align_y(Alignment::Center),
@@ -185,7 +179,7 @@ pub fn view<'a>(
                 )
                 .padding([8, 10])
                 .width(Length::Fill)
-                .style(styles::package_row_container(theme_cfg, false)),
+                .style(styles::card_container(theme_cfg)),
             )
             .on_right_press(Message::OpenContextMenu(ContextMenuTarget::QueuePackage {
                 pkg_id,
@@ -239,7 +233,10 @@ pub fn view<'a>(
                                 .size(font.px(12.0))
                                 .color(label_color)
                                 .width(Length::Fill),
-                            badge(theme_cfg, font, link.plugin_id.clone(), theme_cfg.accent),
+                            // TODO: Replace with plugin icon once plugin icons are supported.
+                            text(font, link.plugin_id.clone())
+                                .size(font.px(11.0))
+                                .color(theme_cfg.accent),
                             text(
                                 font,
                                 link.size
@@ -249,14 +246,10 @@ pub fn view<'a>(
                             .size(font.px(11.0))
                             .color(theme_cfg.text_muted)
                             .width(Length::Fixed(84.0)),
-                            square_icon_button(
-                                theme_cfg,
-                                icons::TRASH_SVG,
-                                12.0,
-                                22.0,
-                                theme_cfg.danger,
-                                Message::GrabberRemoveLink(pkg_id, link_id),
-                            ),
+                            button(icons::icon(icons::TRASH_SVG, 12.0, theme_cfg.danger))
+                                .padding(5)
+                                .style(styles::icon_control_button(theme_cfg))
+                                .on_press(Message::GrabberRemoveLink(pkg_id, link_id)),
                         ]
                         .spacing(8)
                         .align_y(Alignment::Center),

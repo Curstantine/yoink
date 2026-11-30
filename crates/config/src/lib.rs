@@ -1,13 +1,33 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use model::{
-    AfterAllAction, ConflictPolicy, DownloadFilter, DownloadSortField, ExtractConfig, ProxyConfig,
-    SortDirection,
-};
 use serde::{Deserialize, Serialize};
 use tracing::{error, info};
+
+use cadence_definitions::SortDirection;
+use cadence_font::FontSlot;
+
+use model::{
+    AfterAllAction, ConflictPolicy, DownloadFilter, DownloadSortField, ExtractConfig, ProxyConfig,
+};
 use yoink_plugin_sdk::PluginConfigEntry;
+
+pub type UiFontSlot = FontSlot;
+
+/// Persisted UI typography preferences backed by [`cadence_font::FontSlot`].
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct FontConfig {
+    #[serde(default)]
+    pub ui: UiFontSlot,
+}
+
+impl FontConfig {
+    pub fn new(ui: Option<String>, ui_size: u16) -> Self {
+        Self {
+            ui: UiFontSlot::new(ui, ui_size),
+        }
+    }
+}
 
 pub const WINDOW_MIN_WIDTH: f32 = 960.0;
 pub const WINDOW_MIN_HEIGHT: f32 = 620.0;
@@ -93,7 +113,7 @@ fn default_retry_delay() -> u64 {
 }
 
 fn default_theme_name() -> String {
-    theme::DEFAULT_THEME_NAME.to_string()
+    cadence_theme::DEFAULT_THEME_NAME.to_string()
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -137,7 +157,7 @@ pub struct AppConfig {
     #[serde(default)]
     pub minimize_to_tray: bool,
     #[serde(default)]
-    pub fonts: font::FontConfig,
+    pub fonts: FontConfig,
     #[serde(default)]
     pub plugins: BTreeMap<String, PluginConfigEntry>,
 }
@@ -164,7 +184,7 @@ impl Default for AppConfig {
             theme_name: default_theme_name(),
             custom_titlebar: true,
             minimize_to_tray: false,
-            fonts: font::FontConfig::default(),
+            fonts: FontConfig::default(),
             plugins: BTreeMap::new(),
         }
     }

@@ -1,16 +1,16 @@
-use config::ViewTab;
-use iced::mouse::Interaction;
-use iced::widget::{Space, Widget, column, container, mouse_area, row};
-use iced::window::Direction;
+use iced::widget::{Space, Widget, container, mouse_area, row};
 use iced::{Alignment, Element, Length, Padding};
 
+use cadence_component::{button, icons, styles, text};
+use cadence_font::Font;
+use cadence_theme::ThemeConfig;
+use cadence_window::{WindowControlMessages, window_controls_row};
+
+use config::ViewTab;
+
 use crate::message::Message;
-use component::{button, icons, styles, text};
-use theme::ThemeConfig;
 
 pub const TITLEBAR_HEIGHT: f32 = 32.0;
-const RESIZE_EDGE_PX: f32 = 5.0;
-const RESIZE_CORNER_PX: f32 = 8.0;
 
 pub struct TitlebarView;
 
@@ -26,7 +26,7 @@ impl TitlebarView {
     #[allow(clippy::too_many_arguments)]
     pub fn view<'a>(
         theme_cfg: &'a ThemeConfig,
-        font: impl Into<font::Font>,
+        font: impl Into<Font>,
         active_tab: ViewTab,
         hovered_tab: Option<ViewTab>,
         grabber_count: usize,
@@ -112,7 +112,16 @@ impl TitlebarView {
             .on_right_press(Message::WindowShowSystemMenu);
             nav_row = nav_row.push(drag_space.boxed());
             nav_row = nav_row.push(settings_btn.boxed());
-            nav_row = nav_row.push(window_controls_row(theme_cfg, is_maximized, is_focused));
+            nav_row = nav_row.push(window_controls_row(
+                theme_cfg,
+                is_maximized,
+                is_focused,
+                WindowControlMessages {
+                    on_minimize: Message::WindowMinimize,
+                    on_toggle_maximize: Message::WindowToggleMaximize,
+                    on_close: Message::WindowClose,
+                },
+            ));
 
             let pad = Padding {
                 top: 0.0,
@@ -136,185 +145,4 @@ impl TitlebarView {
                 .boxed()
         }
     }
-}
-
-pub fn window_controls_row<'a>(
-    theme_cfg: &'a ThemeConfig,
-    is_maximized: bool,
-    is_focused: bool,
-) -> Element<'a, Message> {
-    let min_btn = window_control_btn(
-        icons::WINDOW_MINIMIZE_SVG,
-        #[cfg(windows)]
-        "\u{E921}",
-        theme_cfg,
-        false,
-        is_focused,
-        None,
-        Message::WindowMinimize,
-    );
-
-    #[cfg(target_os = "windows")]
-    let max_override = crate::window_decorations::snap_layouts::maximize_button_status();
-    #[cfg(not(target_os = "windows"))]
-    let max_override = None;
-
-    let max_btn = window_control_btn(
-        if is_maximized {
-            icons::WINDOW_RESTORE_SVG
-        } else {
-            icons::WINDOW_MAXIMIZE_SVG
-        },
-        #[cfg(windows)]
-        if is_maximized { "\u{E923}" } else { "\u{E922}" },
-        theme_cfg,
-        false,
-        is_focused,
-        max_override,
-        Message::WindowToggleMaximize,
-    );
-
-    let close_btn = window_control_btn(
-        icons::WINDOW_CLOSE_SVG,
-        #[cfg(windows)]
-        "\u{E8BB}",
-        theme_cfg,
-        true,
-        is_focused,
-        None,
-        Message::WindowClose,
-    );
-
-    row![min_btn, max_btn, close_btn]
-        .align_y(Alignment::Center)
-        .height(Length::Fill)
-        .boxed()
-}
-
-fn window_control_btn<'a>(
-    svg_str: &'static str,
-    #[cfg(windows)] win_glyph: &'static str,
-    theme_cfg: &'a ThemeConfig,
-    is_close: bool,
-    is_focused: bool,
-    override_status: Option<iced::widget::button::Status>,
-    on_press: Message,
-) -> Element<'a, Message> {
-    const ICON_SIZE: f32 = 14.0;
-    const BTN_WIDTH: f32 = if cfg!(windows) { 46.0 } else { 42.0 };
-
-    let icon_color = if is_focused {
-        theme_cfg.text
-    } else {
-        theme_cfg.text_muted
-    };
-
-    #[cfg(windows)]
-    let content: Element<'a, Message> = font::windows_caption_font()
-        .map(|font| {
-            iced::widget::text(win_glyph)
-                .font(font)
-                .size(10)
-                .line_height(1.0)
-                .boxed()
-        })
-        .unwrap_or_else(|| icons::icon(svg_str, ICON_SIZE, icon_color).boxed());
-
-    #[cfg(not(windows))]
-    let content: Element<'a, Message> = icons::icon(svg_str, ICON_SIZE, icon_color).boxed();
-
-    button(
-        container(content)
-            .width(Length::Fixed(BTN_WIDTH))
-            .height(Length::Fill)
-            .align_x(Alignment::Center)
-            .align_y(Alignment::Center),
-    )
-    .height(Length::Fill)
-    .padding(0)
-    .style(styles::window_control_button(
-        theme_cfg,
-        is_close,
-        is_focused,
-        override_status,
-    ))
-    .on_press(on_press)
-    .boxed()
-}
-
-fn resize_zone<'a>(
-    width: Length,
-    height: Length,
-    direction: Direction,
-    interaction: Interaction,
-) -> Element<'a, Message> {
-    mouse_area(Space::new().width(width).height(height))
-        .on_press(Message::WindowDragResize(direction))
-        .interaction(interaction)
-        .boxed()
-}
-
-pub fn resize_handles_overlay<'a>() -> Element<'a, Message> {
-    let top_row = row![
-        resize_zone(
-            Length::Fixed(RESIZE_CORNER_PX),
-            Length::Fixed(RESIZE_EDGE_PX),
-            Direction::NorthWest,
-            Interaction::ResizingDiagonallyDown,
-        ),
-        resize_zone(
-            Length::Fill,
-            Length::Fixed(RESIZE_EDGE_PX),
-            Direction::North,
-            Interaction::ResizingVertically,
-        ),
-        resize_zone(
-            Length::Fixed(RESIZE_CORNER_PX),
-            Length::Fixed(RESIZE_EDGE_PX),
-            Direction::NorthEast,
-            Interaction::ResizingDiagonallyUp,
-        ),
-    ];
-
-    let mid_row = row![
-        resize_zone(
-            Length::Fixed(RESIZE_EDGE_PX),
-            Length::Fill,
-            Direction::West,
-            Interaction::ResizingHorizontally,
-        ),
-        Space::new().width(Length::Fill).height(Length::Fill),
-        resize_zone(
-            Length::Fixed(RESIZE_EDGE_PX),
-            Length::Fill,
-            Direction::East,
-            Interaction::ResizingHorizontally,
-        ),
-    ];
-
-    let bottom_row = row![
-        resize_zone(
-            Length::Fixed(RESIZE_CORNER_PX),
-            Length::Fixed(RESIZE_EDGE_PX),
-            Direction::SouthWest,
-            Interaction::ResizingDiagonallyUp,
-        ),
-        resize_zone(
-            Length::Fill,
-            Length::Fixed(RESIZE_EDGE_PX),
-            Direction::South,
-            Interaction::ResizingVertically,
-        ),
-        resize_zone(
-            Length::Fixed(RESIZE_CORNER_PX),
-            Length::Fixed(RESIZE_EDGE_PX),
-            Direction::SouthEast,
-            Interaction::ResizingDiagonallyDown,
-        ),
-    ];
-
-    column![top_row, mid_row, bottom_row]
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .boxed()
 }

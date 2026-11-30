@@ -1,16 +1,19 @@
 use iced::widget::{Widget, column, container, pick_list, row, text_input, toggler};
 use iced::{Alignment, Element, Length};
 
-use crate::message::Message;
-use component::{self, button, styles, text};
-use theme::ThemeConfig;
+use cadence_component::{self as component, button, styles, text};
+use cadence_font::Font;
+use cadence_theme::ThemeConfig;
+
 use yoink_plugin_sdk::{SettingKind, SettingValue};
+
+use crate::message::Message;
 
 use super::*;
 
 pub fn view<'a>(
     theme_cfg: &'a ThemeConfig,
-    font: font::Font,
+    font: Font,
     ctx: &SettingsContext<'a>,
 ) -> Element<'a, Message> {
     let header = component::settings_header(

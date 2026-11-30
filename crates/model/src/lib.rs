@@ -679,22 +679,6 @@ impl DownloadFilter {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-pub enum SortDirection {
-    #[default]
-    Ascending,
-    Descending,
-}
-
-impl SortDirection {
-    pub fn toggled(self) -> Self {
-        match self {
-            Self::Ascending => Self::Descending,
-            Self::Descending => Self::Ascending,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum DownloadSortField {
     #[default]
     Added,

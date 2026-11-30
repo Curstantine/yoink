@@ -1,16 +1,19 @@
 use iced::widget::{Widget, column, pick_list, row, text_input, toggler};
 use iced::{Element, Length};
 
-use crate::message::Message;
-use component::{self, styles};
+use cadence_component::{self as component, styles};
+use cadence_font::Font;
+use cadence_theme::ThemeConfig;
+
 use model::ProxyMode;
-use theme::ThemeConfig;
+
+use crate::message::Message;
 
 use super::*;
 
 pub fn view<'a>(
     theme_cfg: &'a ThemeConfig,
-    font: font::Font,
+    font: Font,
     ctx: &SettingsContext<'a>,
 ) -> Element<'a, Message> {
     let header = component::settings_header(

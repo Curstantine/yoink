@@ -18,15 +18,18 @@ ProductName = "Yoink"
 OriginalFilename = "yoink.exe"
 
 [dependencies]
+cadence-component.workspace = true
+cadence-font.workspace = true
+cadence-theme.workspace = true
+cadence-window.workspace = true
+
 chrono.workspace = true
 clipboard.workspace = true
-component.workspace = true
 config.workspace = true
 crossbeam-channel.workspace = true
 db.workspace = true
 engine.workspace = true
 extractor.workspace = true
-font.workspace = true
 iced = { workspace = true, features = [
   "wgpu",
   "crisp",
@@ -46,7 +49,6 @@ model.workspace = true
 path.workspace = true
 plugin.workspace = true
 rfd.workspace = true
-theme.workspace = true
 tokio = { workspace = true, features = ["rt", "time"] }
 tracing.workspace = true
 tracing-subscriber = { workspace = true, features = ["env-filter"] }
@@ -54,18 +56,6 @@ tray-icon.workspace = true
 updater.workspace = true
 uuid.workspace = true
 yoink-plugin-sdk.workspace = true
-
-[target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = [
-    "Win32_Graphics_Dwm",
-    "Win32_Graphics_Gdi",
-    "Win32_Foundation",
-    "Win32_UI_Controls",
-    "Win32_UI_HiDpi",
-    "Win32_UI_Input_KeyboardAndMouse",
-    "Win32_UI_Shell",
-    "Win32_UI_WindowsAndMessaging",
-] }
 
 [build-dependencies]
 winres = "0.1"

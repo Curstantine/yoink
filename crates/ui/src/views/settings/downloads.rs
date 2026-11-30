@@ -1,16 +1,22 @@
-use iced::widget::{Space, Widget, column, container, pick_list, row, slider, text_input, toggler};
-use iced::{Alignment, Border, Element, Length};
+use iced::widget::{
+    Space, Widget, button as iced_button, column, container, pick_list, row, slider, text_input,
+    toggler,
+};
+use iced::{Alignment, Element, Length};
+
+use cadence_component::{self as component, button, icons, styles, text};
+use cadence_font::Font;
+use cadence_theme::ThemeConfig;
+
+use model::{ConflictPolicy, OverwriteMode};
 
 use crate::message::Message;
-use component::{self, button, icons, styles, text};
-use model::{ConflictPolicy, OverwriteMode};
-use theme::ThemeConfig;
 
 use super::*;
 
 pub fn view<'a>(
     theme_cfg: &'a ThemeConfig,
-    font: font::Font,
+    font: Font,
     ctx: &SettingsContext<'a>,
 ) -> Element<'a, Message> {
     let header = component::settings_header(
@@ -48,7 +54,7 @@ pub fn view<'a>(
     )
     .padding(INPUT_PADDING)
     .width(Length::Fixed(SETTING_DROPDOWN_WIDTH))
-    .style(styles::readonly_input_button_style(theme_cfg))
+    .style(readonly_input_button_style(theme_cfg))
     .on_press(Message::PickDefaultDownloadDir);
 
     let conflict_selector = pick_list(
@@ -220,15 +226,7 @@ pub fn view<'a>(
         )
         .padding(ROW_ITEM_PADDING)
         .width(Length::Fill)
-        .style(move |_theme| container::Style {
-            background: Some(iced::Background::Color(theme_cfg.surface)),
-            border: Border {
-                radius: theme_cfg.border_radius.sm,
-                color: theme_cfg.border,
-                width: 1.0,
-            },
-            ..Default::default()
-        });
+        .style(styles::card_container(theme_cfg));
         pw_list_col = pw_list_col.push(pw_row.boxed());
     }
 
@@ -313,4 +311,27 @@ pub fn view<'a>(
     column![header, paths_card, concurrency_card, extract_card]
         .spacing(PAGE_SPACING)
         .boxed()
+}
+
+fn readonly_input_button_style(
+    cfg: &ThemeConfig,
+) -> impl Fn(&iced::Theme, iced_button::Status) -> iced_button::Style + '_ {
+    move |_theme, status| {
+        let border_color = match status {
+            iced_button::Status::Pressed => cfg.primary,
+            iced_button::Status::Hovered => cfg.accent,
+            _ => cfg.border,
+        };
+
+        iced_button::Style {
+            background: Some(iced::Background::Color(cfg.surface)),
+            text_color: cfg.text,
+            border: iced::Border {
+                color: border_color,
+                width: 1.0,
+                radius: cfg.border_radius.sm,
+            },
+            ..iced_button::Style::default()
+        }
+    }
 }

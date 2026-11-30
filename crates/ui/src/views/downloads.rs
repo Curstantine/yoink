@@ -1,20 +1,23 @@
-use iced::widget::{Space, Widget, column, container, mouse_area, row, scrollable, text_input};
+use iced::widget::{
+    Space, Widget, column, container, mouse_area, progress_bar, row, scrollable, text_input,
+};
 use iced::{Alignment, Color, Element, Length, Padding};
 
-use crate::message::Message;
-use component::{
-    ContextMenuTarget, ProgressBar, badge, button, chip, empty_state, icons, square_icon_button,
-    styles, text,
-};
+use cadence_component::{button, chip, empty_state, icons, styles, text};
+use cadence_font::Font;
+use cadence_theme::ThemeConfig;
+
 use model::{
     DownloadFilter, DownloadItem, DownloadPackage, DownloadStatus, format_bytes, format_eta,
     format_speed,
 };
-use theme::ThemeConfig;
+
+use crate::context_menu::ContextMenuTarget;
+use crate::message::Message;
 
 pub fn view<'a>(
     theme_cfg: &'a ThemeConfig,
-    font: impl Into<font::Font>,
+    font: impl Into<Font>,
     packages: &'a [DownloadPackage],
     search: &'a str,
     filter: DownloadFilter,
@@ -33,7 +36,7 @@ pub fn view<'a>(
             .align_y(Alignment::Center),
         )
         .padding([4, 8])
-        .style(styles::secondary_button(theme_cfg))
+        .style(styles::ghost_button(theme_cfg, false))
         .on_press(Message::StartAll),
         button(
             row![
@@ -46,7 +49,7 @@ pub fn view<'a>(
             .align_y(Alignment::Center),
         )
         .padding([4, 8])
-        .style(styles::secondary_button(theme_cfg))
+        .style(styles::ghost_button(theme_cfg, false))
         .on_press(Message::PauseAll),
         button(
             row![
@@ -57,7 +60,7 @@ pub fn view<'a>(
             .align_y(Alignment::Center),
         )
         .padding([4, 8])
-        .style(styles::secondary_button(theme_cfg))
+        .style(styles::ghost_button(theme_cfg, false))
         .on_press(Message::StopAll),
         button(
             row![
@@ -70,7 +73,7 @@ pub fn view<'a>(
             .align_y(Alignment::Center),
         )
         .padding([4, 8])
-        .style(styles::secondary_button(theme_cfg))
+        .style(styles::ghost_button(theme_cfg, false))
         .on_press(Message::ClearCompleted),
         Space::new().width(Length::Fill),
         text_input("Filter downloads...", search)
@@ -134,52 +137,41 @@ pub fn view<'a>(
         };
 
         let pkg_primary_action = if pkg.items.iter().any(|i| i.status.can_pause()) {
-            square_icon_button(
-                theme_cfg,
-                icons::PAUSE_SVG,
-                13.0,
-                24.0,
-                theme_cfg.text,
-                Message::PausePackage(pkg.id),
-            )
+            button(icons::icon(icons::PAUSE_SVG, 13.0, theme_cfg.text))
+                .padding(5)
+                .style(styles::icon_control_button(theme_cfg))
+                .on_press(Message::PausePackage(pkg.id))
+                .boxed()
         } else if pkg.items.iter().any(|i| i.status.can_start()) {
-            square_icon_button(
-                theme_cfg,
-                icons::PLAY_SVG,
-                13.0,
-                24.0,
-                theme_cfg.text,
-                Message::StartPackage(pkg.id),
-            )
+            button(icons::icon(icons::PLAY_SVG, 13.0, theme_cfg.text))
+                .padding(5)
+                .style(styles::icon_control_button(theme_cfg))
+                .on_press(Message::StartPackage(pkg.id))
+                .boxed()
         } else {
-            square_icon_button(
-                theme_cfg,
-                icons::FOLDER_SVG,
-                13.0,
-                24.0,
-                theme_cfg.text,
-                Message::RevealItemInFolder(pkg.save_dir.clone()),
-            )
+            button(icons::icon(icons::FOLDER_SVG, 13.0, theme_cfg.text))
+                .padding(5)
+                .style(styles::icon_control_button(theme_cfg))
+                .on_press(Message::RevealItemInFolder(pkg.save_dir.clone()))
+                .boxed()
         };
 
         let pkg_header = mouse_area(
             container(
                 row![
-                    square_icon_button(
-                        theme_cfg,
-                        chevron,
-                        14.0,
-                        24.0,
-                        theme_cfg.text_muted,
-                        Message::TogglePackageExpanded(pkg.id),
-                    ),
+                    button(icons::icon(chevron, 14.0, theme_cfg.text_muted))
+                        .padding(5)
+                        .style(styles::icon_control_button(theme_cfg))
+                        .on_press(Message::TogglePackageExpanded(pkg.id)),
                     column![
                         row![
                             text(font, pkg.name.clone())
                                 .size(font.px(12.5))
                                 .color(theme_cfg.text),
                             Space::new().width(8),
-                            badge(theme_cfg, font, pkg.status_label(), theme_cfg.accent),
+                            text(font, pkg.status_label())
+                                .size(font.px(11.0))
+                                .color(theme_cfg.accent),
                         ]
                         .align_y(Alignment::Center),
                         text(
@@ -197,12 +189,9 @@ pub fn view<'a>(
                     .spacing(2)
                     .width(Length::FillPortion(4)),
                     column![
-                        ProgressBar::new(
-                            pkg_prog,
-                            theme_cfg.progress_track_color(),
-                            theme_cfg.progress_fill_color(),
-                        )
-                        .height(5.0),
+                        progress_bar(0.0..=1.0, pkg_prog)
+                            .girth(5.0)
+                            .style(styles::progress_bar_style(theme_cfg)),
                         row![
                             text(font, format!("{:.0}%", pkg_prog * 100.0))
                                 .size(font.px(10.5))
@@ -218,14 +207,10 @@ pub fn view<'a>(
                     Space::new().width(Length::Fixed(64.0)),
                     row![
                         pkg_primary_action,
-                        square_icon_button(
-                            theme_cfg,
-                            icons::TRASH_SVG,
-                            13.0,
-                            24.0,
-                            theme_cfg.danger,
-                            Message::RemovePackage(pkg.id, false),
-                        ),
+                        button(icons::icon(icons::TRASH_SVG, 13.0, theme_cfg.danger))
+                            .padding(5)
+                            .style(styles::icon_control_button(theme_cfg))
+                            .on_press(Message::RemovePackage(pkg.id, false)),
                     ]
                     .spacing(2),
                 ]
@@ -234,7 +219,7 @@ pub fn view<'a>(
             )
             .padding([8, 10])
             .width(Length::Fill)
-            .style(styles::package_row_container(theme_cfg, false)),
+            .style(styles::card_container(theme_cfg)),
         )
         .on_right_press(Message::OpenContextMenu(
             ContextMenuTarget::DownloadPackage {
@@ -305,14 +290,14 @@ fn status_color(theme_cfg: &ThemeConfig, status: &DownloadStatus) -> Color {
         DownloadStatus::Downloading | DownloadStatus::Resolving => theme_cfg.primary,
         DownloadStatus::Completed | DownloadStatus::Extracted => theme_cfg.success,
         DownloadStatus::Extracting => theme_cfg.accent,
-        DownloadStatus::Paused | DownloadStatus::Queued => theme_cfg.warning_color(),
+        DownloadStatus::Paused | DownloadStatus::Queued => theme_cfg.warning,
         DownloadStatus::Failed(_) | DownloadStatus::Cancelled => theme_cfg.danger,
     }
 }
 
 fn render_item_row<'a>(
     theme_cfg: &'a ThemeConfig,
-    font: font::Font,
+    font: Font,
     item: &'a DownloadItem,
 ) -> Element<'a, Message> {
     let st_color = status_color(theme_cfg, &item.status);
@@ -331,32 +316,23 @@ fn render_item_row<'a>(
         .unwrap_or_else(|| "—".to_string());
 
     let primary_action = if item.status.can_pause() {
-        square_icon_button(
-            theme_cfg,
-            icons::PAUSE_SVG,
-            13.0,
-            22.0,
-            theme_cfg.text,
-            Message::PauseItem(item.id),
-        )
+        button(icons::icon(icons::PAUSE_SVG, 13.0, theme_cfg.text))
+            .padding(4)
+            .style(styles::icon_control_button(theme_cfg))
+            .on_press(Message::PauseItem(item.id))
+            .boxed()
     } else if item.status.can_start() {
-        square_icon_button(
-            theme_cfg,
-            icons::PLAY_SVG,
-            13.0,
-            22.0,
-            theme_cfg.text,
-            Message::StartItem(item.id),
-        )
+        button(icons::icon(icons::PLAY_SVG, 13.0, theme_cfg.text))
+            .padding(4)
+            .style(styles::icon_control_button(theme_cfg))
+            .on_press(Message::StartItem(item.id))
+            .boxed()
     } else {
-        square_icon_button(
-            theme_cfg,
-            icons::FOLDER_SVG,
-            13.0,
-            22.0,
-            theme_cfg.text,
-            Message::RevealItemInFolder(item.dest_path()),
-        )
+        button(icons::icon(icons::FOLDER_SVG, 13.0, theme_cfg.text))
+            .padding(4)
+            .style(styles::icon_control_button(theme_cfg))
+            .on_press(Message::RevealItemInFolder(item.dest_path()))
+            .boxed()
     };
 
     let row_content = container(
@@ -386,7 +362,9 @@ fn render_item_row<'a>(
                 .color(theme_cfg.text_muted)
                 .width(Length::Fixed(130.0)),
             column![
-                ProgressBar::new(prog, theme_cfg.progress_track_color(), st_color,).height(5.0),
+                progress_bar(0.0..=1.0, prog)
+                    .girth(5.0)
+                    .style(styles::progress_bar_style_with_color(theme_cfg, st_color)),
                 row![
                     text(font, format!("{:.1}%", prog * 100.0))
                         .size(font.px(10.0))
@@ -405,14 +383,10 @@ fn render_item_row<'a>(
                 .width(Length::Fixed(64.0)),
             row![
                 primary_action,
-                square_icon_button(
-                    theme_cfg,
-                    icons::TRASH_SVG,
-                    13.0,
-                    22.0,
-                    theme_cfg.danger,
-                    Message::RemoveItem(item.id, false),
-                ),
+                button(icons::icon(icons::TRASH_SVG, 13.0, theme_cfg.danger))
+                    .padding(4)
+                    .style(styles::icon_control_button(theme_cfg))
+                    .on_press(Message::RemoveItem(item.id, false)),
             ]
             .spacing(2),
         ]

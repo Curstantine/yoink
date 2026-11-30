@@ -1,15 +1,21 @@
 use std::collections::VecDeque;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use clipboard::ClipboardWatcher;
-use component::{ContextMenuAction, ContextMenuState, border_vert, styles};
-use config::{AppConfig, AppState, SettingsTab, ViewTab};
 use crossbeam_channel::Receiver;
-use engine::{DownloadEngine, EngineCommand, EngineEvent};
 use iced::futures::SinkExt;
 use iced::widget::{Space, Widget, column, container, stack};
 use iced::{Element, Subscription, Task, Theme};
+use tracing::info;
+use uuid::Uuid;
+
+use cadence_component::{border_vert, styles};
+use cadence_theme::ThemeManager;
+use cadence_window::{TitlebarPressOutcome, TitlebarPressTracker};
+
+use clipboard::ClipboardWatcher;
+use config::{AppConfig, AppState, SettingsTab, ViewTab};
+use engine::{DownloadEngine, EngineCommand, EngineEvent};
 use model::{
     AfterAllAction, DownloadItem, DownloadPackage, GrabbedLink, GrabbedPackage, HistoryEntry,
     LinkStatus, LogEntry, LogLevel,
@@ -17,18 +23,13 @@ use model::{
 use plugin::{
     PluginManager, PluginSnapshot, extract_urls_from_text, host_from_url, merge_plugin_setting,
 };
-use theme::ThemeManager;
-use tracing::info;
-use uuid::Uuid;
 
+use crate::context_menu::{ContextMenuAction, ContextMenuState};
 use crate::message::Message;
 use crate::tray::TrayController;
 #[cfg(target_os = "windows")]
 use crate::views::titlebar::TITLEBAR_HEIGHT;
-use crate::views::{
-    downloads, linkgrabber, settings, status_bar,
-    titlebar::{TitlebarView, resize_handles_overlay},
-};
+use crate::views::{downloads, linkgrabber, settings, status_bar, titlebar::TitlebarView};
 
 pub struct App {
     config: AppConfig,
@@ -51,7 +52,7 @@ pub struct App {
     is_maximized: bool,
     is_window_focused: bool,
     hovered_tab: Option<ViewTab>,
-    last_titlebar_press: Option<std::time::Instant>,
+    titlebar_press: TitlebarPressTracker,
     tray: Option<TrayController>,
     font_families: Vec<String>,
 
@@ -82,6 +83,7 @@ impl App {
         info!("Initializing Yoink Download Manager");
 
         let mut theme_manager = ThemeManager::new();
+        load_themes_from_disk(&mut theme_manager);
         theme_manager.set_theme(&config.theme_name);
 
         let engine = DownloadEngine::start(config.clone(), path::database_file());
@@ -125,7 +127,7 @@ impl App {
             is_maximized: false,
             is_window_focused: true,
             hovered_tab: None,
-            last_titlebar_press: None,
+            titlebar_press: TitlebarPressTracker::new(),
             tray,
             font_families: Vec::new(),
             downloads_search: String::new(),
@@ -144,7 +146,7 @@ impl App {
         let history_task = load_history_task();
         let fonts_task = Task::perform(
             async {
-                tokio::task::spawn_blocking(font::list_font_families)
+                tokio::task::spawn_blocking(cadence_font::list_font_families)
                     .await
                     .unwrap_or_default()
             },
@@ -368,11 +370,11 @@ impl App {
                 self.is_window_focused = true;
                 #[cfg(target_os = "windows")]
                 let tasks = vec![
-                    crate::window_decorations::sync_titlebar_theme(
+                    cadence_window::sync_titlebar_theme(
                         Some(id),
                         &self.theme_manager.current_config,
                     ),
-                    crate::window_decorations::snap_layouts::install_hook(
+                    cadence_window::snap_layouts::install_hook(
                         id,
                         self.config.custom_titlebar,
                         TITLEBAR_HEIGHT,
@@ -434,19 +436,17 @@ impl App {
                     iced::exit()
                 }
             }
-            Message::TitlebarPressed => {
-                let now = std::time::Instant::now();
-                let is_double = self
-                    .last_titlebar_press
-                    .is_some_and(|prev| now.duration_since(prev).as_millis() < 350);
-                if is_double {
-                    self.last_titlebar_press = None;
-                    iced::window::oldest().and_then(iced::window::toggle_maximize)
-                } else {
-                    self.last_titlebar_press = Some(now);
+            Message::TitlebarPressed => match self.titlebar_press.record_press() {
+                TitlebarPressOutcome::ToggleMaximized => iced::window::oldest().and_then(|id| {
+                    Task::batch([
+                        iced::window::toggle_maximize(id),
+                        iced::window::is_maximized(id).map(Message::WindowMaximizedChanged),
+                    ])
+                }),
+                TitlebarPressOutcome::DragStarted => {
                     iced::window::oldest().and_then(iced::window::drag)
                 }
-            }
+            },
             Message::WindowShowSystemMenu => {
                 iced::window::oldest().and_then(iced::window::show_system_menu)
             }
@@ -1015,7 +1015,7 @@ impl App {
                     self.config.theme_name = name;
                     self.config.save();
                     #[cfg(target_os = "windows")]
-                    return crate::window_decorations::sync_titlebar_theme(
+                    return cadence_window::sync_titlebar_theme(
                         self.main_window_id,
                         &self.theme_manager.current_config,
                     );
@@ -1023,7 +1023,7 @@ impl App {
                 Task::none()
             }
             Message::ReloadThemes => {
-                self.theme_manager.load_all_themes();
+                load_themes_from_disk(&mut self.theme_manager);
                 Task::none()
             }
             Message::OpenConfigFolder => {
@@ -1036,7 +1036,7 @@ impl App {
                 } else {
                     Some(choice)
                 };
-                self.config.fonts.set_ui(fam);
+                self.config.fonts.ui.set_family(fam);
                 self.config.save();
                 Task::none()
             }
@@ -1045,7 +1045,7 @@ impl App {
                 Task::none()
             }
             Message::SetUiFontSize(sz) => {
-                self.config.fonts.set_ui_size(sz);
+                self.config.fonts.ui.set_size(sz);
                 self.config.save();
                 Task::none()
             }
@@ -1053,8 +1053,12 @@ impl App {
                 self.config.custom_titlebar = enabled;
                 self.config.save();
                 #[cfg(target_os = "windows")]
-                crate::window_decorations::snap_layouts::sync_state(enabled, TITLEBAR_HEIGHT);
-                iced::window::oldest().and_then(iced::window::toggle_decorations)
+                cadence_window::snap_layouts::sync_state(enabled, TITLEBAR_HEIGHT);
+                Task::batch([
+                    iced::window::oldest().and_then(iced::window::toggle_decorations),
+                    #[cfg(target_os = "windows")]
+                    cadence_window::sync_titlebar_theme(None, &self.theme_manager.current_config),
+                ])
             }
             Message::ToggleMinimizeToTray(enabled) => {
                 self.config.minimize_to_tray = enabled;
@@ -1154,7 +1158,7 @@ impl App {
         }
 
         let theme_cfg = &self.theme_manager.current_config;
-        let ui_font = self.config.fonts.ui_font();
+        let ui_font = self.config.fonts.ui.font();
 
         let grabber_count: usize = self.grabbed_packages.iter().map(|p| p.links.len()).sum();
         let active_downloads: usize = self
@@ -1229,7 +1233,6 @@ impl App {
                 container(content)
                     .width(iced::Length::Fill)
                     .height(iced::Length::Fill),
-                border_vert(1.0, theme_cfg.border),
                 bottom_bar,
             ]
             .width(iced::Length::Fill)
@@ -1240,34 +1243,25 @@ impl App {
         .style(styles::main_background(theme_cfg))
         .boxed();
 
-        let base: Element<'_, Message> =
-            if cfg!(target_os = "windows") && self.config.custom_titlebar && !self.is_maximized {
-                iced::widget::container(base)
-                    .padding(iced::Padding {
-                        top: 0.0,
-                        right: 0.0,
-                        bottom: 1.0,
-                        left: 0.0,
-                    })
-                    .width(iced::Length::Fill)
-                    .height(iced::Length::Fill)
-                    .boxed()
-            } else {
-                base
-            };
+        let base = cadence_window::unmaximized_window_frame(
+            self.config.custom_titlebar,
+            self.is_maximized,
+            base,
+        );
 
         let mut layers = vec![base];
         if let Some(ref menu) = self.context_menu {
-            layers.push(component::render_context_menu(
+            layers.push(crate::context_menu::render_context_menu(
                 menu,
                 theme_cfg,
                 ui_font,
                 self.window_size,
-                Message::ContextMenu,
             ));
         }
         if self.config.custom_titlebar && !self.is_maximized {
-            layers.push(resize_handles_overlay());
+            layers.push(cadence_window::resize_handles_overlay(
+                Message::WindowDragResize,
+            ));
         }
         stack(layers).boxed()
     }
@@ -1498,6 +1492,17 @@ impl App {
             start_immediately: !paused,
         });
     }
+}
+
+fn load_themes_from_disk(theme_manager: &mut ThemeManager) {
+    let bundled = path::bundled_themes_dir();
+    let user = path::user_themes_dir();
+    let mut dirs: Vec<&Path> = Vec::new();
+    if let Some(ref bundled_dir) = bundled {
+        dirs.push(bundled_dir.as_path());
+    }
+    dirs.push(user);
+    theme_manager.load_from_dirs(&dirs);
 }
 
 fn load_history_task() -> Task<Message> {

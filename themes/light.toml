@@ -10,8 +10,8 @@ text_muted = "#71717a"
 success = "#16a34a"
 warning = "#d97706"
 danger = "#dc2626"
-progress_fill = "#18181b"
-progress_track = "#e4e4e7"
+slider_active = "#18181b"
+slider_rail = "#e4e4e7"
 
 [border_radius]
 xs = 2.0

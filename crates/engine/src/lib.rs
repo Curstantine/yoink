@@ -1,8 +1,19 @@
+pub mod checksum;
+pub mod crypto;
+pub mod speed_limiter;
+pub mod worker;
+
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
+
+use tokio::runtime::{Builder, Runtime};
+use tokio::sync::mpsc;
+use tokio_util::sync::CancellationToken;
+use tracing::{error, info};
+use uuid::Uuid;
 
 use config::AppConfig;
 use db::DownloadDatabase;
@@ -11,20 +22,10 @@ use model::{
     ExtractStatus, LogLevel, Priority,
 };
 use plugin::PluginManager;
-use tokio::runtime::{Builder, Runtime};
-use tokio::sync::mpsc;
-use tokio_util::sync::CancellationToken;
-use tracing::{error, info};
-use uuid::Uuid;
 
 use crate::checksum::verify_file_checksum;
 use crate::speed_limiter::SpeedLimiter;
 use crate::worker::{WorkerOutcome, run_download_item};
-
-pub mod checksum;
-pub mod crypto;
-pub mod speed_limiter;
-pub mod worker;
 
 #[derive(Debug, Clone)]
 pub enum EngineCommand {

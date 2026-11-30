@@ -1,10 +1,11 @@
 use std::sync::Mutex;
 
 use async_trait::async_trait;
-use model::{ChecksumAlgorithm, ChecksumSpec, LinkStatus, sanitize_filename};
 use regex::Regex;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
+
+use model::{ChecksumAlgorithm, ChecksumSpec, LinkStatus, sanitize_filename};
 use yoink_plugin_sdk::{
     LinkCheckResult, PluginContext, PluginError, PluginMeta, ResolvedFile, ResolvedResult,
     SettingKind, SettingOption, SitePlugin,

@@ -1,12 +1,13 @@
 use std::path::PathBuf;
 
-use config::{SettingsTab, ViewTab};
 use iced::window;
+use uuid::Uuid;
+
+use config::{SettingsTab, ViewTab};
 use model::{
     AfterAllAction, ConflictPolicy, DownloadFilter, GrabbedPackage, LogLevel, OverwriteMode,
     ProxyMode,
 };
-use uuid::Uuid;
 use yoink_plugin_sdk::SettingValue;
 
 #[derive(Debug, Clone)]

@@ -3,9 +3,10 @@ use std::io::{self, Read};
 use std::path::Path;
 
 use md5::{Digest as Md5Digest, Md5};
-use model::{ChecksumAlgorithm, ChecksumSpec, ChecksumStatus};
 use sha1::Sha1;
 use sha2::{Digest as ShaDigest, Sha256};
+
+use model::{ChecksumAlgorithm, ChecksumSpec, ChecksumStatus};
 
 pub fn compute_file_checksum(
     path: &Path,

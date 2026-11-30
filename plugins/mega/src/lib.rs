@@ -11,9 +11,10 @@ use aes::cipher::{
 use async_trait::async_trait;
 use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig};
 use base64::{Engine, alphabet};
-use model::{LinkStatus, StreamCipher, sanitize_filename};
 use regex::Regex;
 use serde_json::{Value, json};
+
+use model::{LinkStatus, StreamCipher, sanitize_filename};
 use yoink_plugin_sdk::{
     CrawlResult, CrawledLink, LinkCheckResult, PluginContext, PluginError, PluginMeta,
     ResolvedFile, ResolvedResult, SettingOption, SitePlugin,

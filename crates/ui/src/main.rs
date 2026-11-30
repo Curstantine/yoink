@@ -8,10 +8,9 @@ mod views;
 
 use iced::Size;
 use tracing::info;
+use app::App;
 
 use config::{AppConfig, AppState};
-
-use app::App;
 
 fn main() -> iced::Result {
     updater::init();

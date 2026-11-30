@@ -4,12 +4,13 @@ use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use model::{LinkStatus, ProxyConfig, ProxyMode, StreamCipher, sanitize_filename};
 use regex::Regex;
 use reqwest::Proxy;
 use serde::Deserialize;
 use tracing::{info, warn};
 use url::Url;
+
+use model::{LinkStatus, ProxyConfig, ProxyMode, StreamCipher, sanitize_filename};
 use yoink_plugin_sdk::{
     CrawlResult, LinkCheckResult, PluginConfigEntry, PluginContext, PluginError, PluginMeta,
     ResolvedFile, ResolvedResult, SettingOption, SettingValue, SettingsMap, SitePlugin,

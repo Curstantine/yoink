@@ -5,18 +5,19 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use futures_util::StreamExt;
+use tokio::sync::mpsc;
+use tokio_util::sync::CancellationToken;
+use tracing::info;
+use uuid::Uuid;
+
 use config::AppConfig;
 use db::DownloadDatabase;
-use futures_util::StreamExt;
 use model::{
     ChecksumStatus, ChunkState, ConflictPolicy, DownloadItem, DownloadStatus, ExtractStatus,
     HistoryEntry, LogLevel, StreamCipher, part_file_path, sanitize_filename,
 };
 use plugin::PluginManager;
-use tokio::sync::mpsc;
-use tokio_util::sync::CancellationToken;
-use tracing::info;
-use uuid::Uuid;
 
 use crate::EngineEvent;
 use crate::checksum::verify_file_checksum;

@@ -1,7 +1,8 @@
 use async_trait::async_trait;
-use model::{LinkStatus, StreamCipher, sanitize_filename};
 use regex::Regex;
 use serde_json::Value;
+
+use model::{LinkStatus, StreamCipher, sanitize_filename};
 use yoink_plugin_sdk::{
     LinkCheckResult, PluginContext, PluginError, PluginMeta, ResolvedFile, ResolvedResult,
     SettingKind, SettingOption, SitePlugin,

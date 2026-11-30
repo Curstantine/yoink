@@ -5,9 +5,10 @@ use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 
 use flate2::read::GzDecoder;
-use model::{ExtractConfig, OverwriteMode};
 use thiserror::Error;
 use tracing::{info, warn};
+
+use model::{ExtractConfig, OverwriteMode};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ArchiveKind {

@@ -1,4 +1,5 @@
 use std::process::Command;
+
 use tracing::{info, warn};
 use velopack::{UpdateCheck, UpdateManager, sources::GithubSource};
 

@@ -4,8 +4,9 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use crossbeam_channel::Sender;
-use plugin::extract_urls_from_text;
 use tracing::debug;
+
+use plugin::extract_urls_from_text;
 
 pub struct ClipboardWatcher {
     enabled: Arc<AtomicBool>,

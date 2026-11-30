@@ -2,9 +2,10 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use async_trait::async_trait;
-use model::{ChecksumSpec, LinkStatus, StreamCipher};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
+
+use model::{ChecksumSpec, LinkStatus, StreamCipher};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PluginMeta {

@@ -1,9 +1,10 @@
 use async_trait::async_trait;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use model::{LinkStatus, StreamCipher, sanitize_filename};
 use regex::Regex;
 use serde_json::Value;
+
+use model::{LinkStatus, StreamCipher, sanitize_filename};
 use yoink_plugin_sdk::{
     LinkCheckResult, PluginContext, PluginError, PluginMeta, ResolvedFile, ResolvedResult,
     SitePlugin,

@@ -1,14 +1,15 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use model::{
-    ChecksumSpec, ChecksumStatus, ChunkState, DownloadItem, DownloadPackage, DownloadStatus,
-    ExtractStatus, HistoryEntry, Priority, StreamCipher,
-};
 use thiserror::Error;
 use tracing::info;
 use turso::{Connection, Database, Error as TursoError};
 use uuid::Uuid;
+
+use model::{
+    ChecksumSpec, ChecksumStatus, ChunkState, DownloadItem, DownloadPackage, DownloadStatus,
+    ExtractStatus, HistoryEntry, Priority, StreamCipher,
+};
 
 #[derive(Error, Debug)]
 pub enum DbError {

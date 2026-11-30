@@ -18,7 +18,7 @@ pub mod styles;
 pub use crate::{
     button::{Button, button},
     context_menu::{ContextMenuAction, ContextMenuState, ContextMenuTarget, render_context_menu},
-    progress::{ChunkProgressBar, ProgressBar},
+    progress::ProgressBar,
     settings::{metric_box, settings_card, settings_danger_row, settings_header, settings_row},
     sparkline::SpeedSparkline,
     spinner::Spinner,
